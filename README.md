@@ -1,4 +1,12 @@
+# StayDesk - Hotel Booking Desk
 
+Python app for hotels: room search with live prices, booking with loyalty points, and a front-desk view for arrivals, room grid and housekeeping.
+
+## Run
+
+    python app.py
+
+Demo data is created on first run. All names and records in the demo data are made up.
 
 ---
 

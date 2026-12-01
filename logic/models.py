@@ -10,12 +10,12 @@ from .exceptions import ValidationError
 ROOM_TYPES = ("Single", "Double", "Suite")
 ROOM_STATUSES = ("available", "maintenance", "cleaning")
 RESERVATION_STATUSES = ("booked", "checked_in", "checked_out", "cancelled")
-WEEKEND_DAYS = (4, 5)          # Friday and Saturday (Egyptian weekend)
-WEEKEND_SURCHARGE = 0.20       # R7
-LONG_STAY_NIGHTS = 5           # R2: 10% off after 5 nights
+WEEKEND_DAYS = (4, 5)
+WEEKEND_SURCHARGE = 0.20
+LONG_STAY_NIGHTS = 5
 LONG_STAY_DISCOUNT = 0.10
-MAX_NIGHTS = 30                # R4
-LATE_CANCEL_HOURS = 48         # R6
+MAX_NIGHTS = 30
+LATE_CANCEL_HOURS = 48
 
 
 def parse_day(value: str) -> date:
@@ -90,9 +90,9 @@ class Reservation:
     def validate(self) -> None:
         start = parse_day(self.check_in)
         end = parse_day(self.check_out)
-        if end <= start:                                  # R3
+        if end <= start:
             raise ValidationError("Check-out must be after check-in", "R3")
-        if not 1 <= self.nights <= MAX_NIGHTS:            # R4
+        if not 1 <= self.nights <= MAX_NIGHTS:
             raise ValidationError("Stay must be 1-30 nights", "R4")
         if self.status not in RESERVATION_STATUSES:
             raise ValidationError("Unknown reservation status", "format")
@@ -133,7 +133,7 @@ class PricingPolicy:
         weekend_nights = 0
         for offset in range(nights):
             day = start + timedelta(days=offset)
-            if day.weekday() in WEEKEND_DAYS:             # R7
+            if day.weekday() in WEEKEND_DAYS:
                 base += self.price
                 weekend_extra += self.price * WEEKEND_SURCHARGE
                 weekend_nights += 1
@@ -141,7 +141,7 @@ class PricingPolicy:
                 base += self.price
         discount = 0.0
         subtotal = base + weekend_extra
-        if nights > LONG_STAY_NIGHTS:                     # R2
+        if nights > LONG_STAY_NIGHTS:
             discount = round(subtotal * LONG_STAY_DISCOUNT, 2)
         total = round(subtotal - discount, 2)
         lines = [f"{nights} nights x {self.price:g} = {base:g}"]

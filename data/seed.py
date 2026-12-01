@@ -21,7 +21,7 @@ AMENITIES = [("Free WiFi", "wifi"), ("Air conditioning", "snow"), ("Balcony", "s
              ("Safe box", "lock"), ("Bathtub", "tub"), ("Coffee machine", "coffee"), ("Pool access", "pool"), ("Sea view", "wave"),
              ("Work desk", "file"), ("Kitchenette", "utensils")]
 
-ROOMS = [  # number, type, price, floor, capacity, beds, size, view, theme, title
+ROOMS = [
     ("101", "Single", 70, 1, 1, "1 single bed", 18, "Garden", "garden", "Cosy Garden Single"),
     ("102", "Single", 72, 1, 2, "1 double bed", 20, "Garden", "garden", "Garden Studio"),
     ("103", "Single", 75, 1, 1, "1 single bed", 19, "Courtyard", "city", "Courtyard Single"),
@@ -132,7 +132,6 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
         made.append(r)
         return r
 
-    # past stays (checked out, paid in full, many reviewed)
     for _ in range(34):
         room = rng.choice(rooms)
         start = today - timedelta(days=rng.randint(4, 70))
@@ -152,12 +151,10 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
             res = hub.store.add_review(r["id"], r["room_id"], r["guest_id"], rng.choice([6, 7, 8, 8, 9, 9, 10, 10]), rng.choice(REVIEWS),
                                        (start + timedelta(days=nights + 1)).isoformat() + " 10:00:00")
             _ = res
-    # a few cancelled bookings
     for _ in range(4):
         r = place(rng.choice(rooms), rng.randint(1, len(GUESTS)), today + timedelta(days=rng.randint(5, 40)), 2, "web")
         if r:
             hub.cancel(r["id"])
-    # in house now (some owe money, one with extras)
     for i, (room, guest, back, nights) in enumerate([(rooms[0], 1, 1, 3), (rooms[4], 7, 2, 4), (rooms[8], 6, 1, 2), (rooms[10], 9, 0, 3),
                                                      (rooms[18], 10, 2, 5), (rooms[12], 4, 1, 3), (rooms[2], 13, 0, 2), (rooms[19], 14, 1, 4)]):
         start = today - timedelta(days=back)
@@ -166,7 +163,6 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
             hub.service.check_in(r["id"], today=start)
             if i % 2 == 0:
                 hub.pay(r["id"], r["balance"], "card")
-    # today's departures with a settled balance, so check-out works in the demo
     for room, guest, nights in [(rooms[6], 3, 2), (rooms[14], 11, 3)]:
         start = today - timedelta(days=nights)
         r = place(room, guest, start, nights, "phone")
@@ -174,16 +170,13 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
             hub.service.check_in(r["id"], today=start)
             if guest == 3:
                 hub.pay(r["id"], r["balance"], "cash")
-    # arrivals today and tomorrow
     for room, guest, off, nights in [(rooms[1], 2, 0, 3), (rooms[5], 5, 0, 2), (rooms[16], 12, 0, 4), (rooms[20], 8, 0, 2), (rooms[3], 15, 1, 3),
                                      (rooms[21], 16, 1, 6), (rooms[11], 4, 1, 2)]:
         place(room, guest, today + timedelta(days=off), nights, rng.choice(sources), [{"id": 2, "quantity": 1}] if off == 0 else [])
-    # the future
     for _ in range(26):
         place(rng.choice(rooms), rng.randint(1, len(GUESTS)), today + timedelta(days=rng.randint(2, 45)), rng.randint(2, 7), rng.choice(sources),
               [{"id": rng.randint(1, 7), "quantity": 1}] if rng.random() < 0.4 else [], "WEEKLY15" if rng.random() < 0.15 else "")
 
-    # spread payment and creation times over the real stay dates
     conn = db.connect()
     cap = today.isoformat()
     conn.execute("UPDATE payments SET paid_at = (CASE WHEN (SELECT check_in FROM reservations r WHERE r.id = reservation_id) < ? "
@@ -191,7 +184,6 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
     conn.execute("UPDATE reservations SET created_at = date(check_in, '-' || (3 + id % 20) || ' days') || ' 09:30:00'")
     conn.commit()
 
-    # favorites, housekeeping, one room under repair
     for gid in range(1, 9):
         for rid in rng.sample(rooms, 3):
             st.toggle_favorite(gid, rid)

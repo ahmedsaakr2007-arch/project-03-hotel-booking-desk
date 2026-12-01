@@ -22,7 +22,6 @@ class ReservationService:
     def __init__(self, db: Database):
         self.db = db
 
-    # ------------------------------------------------------------------ rooms
     def add_room(self, number: str, room_type: str, price_per_night: float,
                  status: str = "available") -> Room:
         room = Room(0, str(number or "").strip(), room_type,
@@ -58,7 +57,6 @@ class ReservationService:
         room.price_per_night = float(price)
         return room
 
-    # ----------------------------------------------------------------- guests
     def add_guest(self, name: str, phone: str, id_number: str) -> Guest:
         guest = Guest(0, (name or "").strip(), (phone or "").strip(),
                       str(id_number or "").strip())
@@ -80,7 +78,6 @@ class ReservationService:
             raise ValidationError("That guest does not exist", "lookup")
         return Guest.from_row(row)
 
-    # --------------------------------------------------------------- searching
     def search(self, check_in: str, check_out: str,
                room_type: str | None = None) -> list[dict]:
         self._check_dates(check_in, check_out)
@@ -96,10 +93,10 @@ class ReservationService:
     def _check_dates(self, check_in: str, check_out: str) -> int:
         start = parse_day(check_in)
         end = parse_day(check_out)
-        if end <= start:                                   # R3
+        if end <= start:
             raise ValidationError("Check-out must be after check-in", "R3")
         nights = (end - start).days
-        if not 1 <= nights <= MAX_NIGHTS:                  # R4
+        if not 1 <= nights <= MAX_NIGHTS:
             raise ValidationError("Stay must be 1-30 nights", "R4")
         return nights
 
@@ -108,7 +105,6 @@ class ReservationService:
         self._check_dates(check_in, check_out)
         return PricingPolicy(room.price_per_night).quote(check_in, check_out)
 
-    # ---------------------------------------------------------------- booking
     def book(self, room_id: int, guest_id: int, check_in: str,
              check_out: str) -> Reservation:
         room = self.room(room_id)
@@ -116,9 +112,9 @@ class ReservationService:
         guest.validate()
         nights = self._check_dates(check_in, check_out)
 
-        if not room.bookable():                            # R8
+        if not room.bookable():
             raise ValidationError("Room not available", "R8")
-        if self.db.has_overlap(room.id, check_in, check_out):   # R1
+        if self.db.has_overlap(room.id, check_in, check_out):
             raise ValidationError("Dates overlap another booking", "R1")
 
         quote = PricingPolicy(room.price_per_night).quote(check_in, check_out)
@@ -151,7 +147,6 @@ class ReservationService:
         self.db.set_reservation_status(reservation_id, "cancelled", fee)
         return {"reservation_id": reservation_id, "fee": fee, "message": message}
 
-    # ------------------------------------------------------------- front desk
     def check_in(self, reservation_id: int, today: date | None = None) -> Reservation:
         """R5: check-in only on or after the check-in date."""
         today = today or date.today()
@@ -198,7 +193,6 @@ class ReservationService:
                           for status in ("available", "cleaning", "maintenance")},
         }
 
-    # ---------------------------------------------------------------- reports
     def occupancy_report(self, month: str) -> list[dict]:
         """One row per day of the month: rooms sold, occupancy %, revenue."""
         try:

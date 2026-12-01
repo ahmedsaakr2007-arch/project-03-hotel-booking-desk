@@ -19,8 +19,8 @@ from .models import (LATE_CANCEL_HOURS, LONG_STAY_DISCOUNT, LONG_STAY_NIGHTS, MA
                      WEEKEND_SURCHARGE, parse_day)
 from .services import ReservationService
 
-DEPOSIT_RATE = 0.20                       # R13: 20% deposit when a booking is made online
-TIERS = (("Platinum", 1500, 10), ("Gold", 500, 5), ("Silver", 0, 0))   # R16: name, points needed, % off
+DEPOSIT_RATE = 0.20
+TIERS = (("Platinum", 1500, 10), ("Gold", 500, 5), ("Silver", 0, 0))
 METHODS = ("cash", "card", "transfer")
 SOURCES = ("desk", "web", "phone", "agency")
 TASK_KINDS = ("cleaning", "inspection", "repair", "turndown")
@@ -41,7 +41,6 @@ class StayHub:
         self.store = HotelStore(db)
         self.service = ReservationService(db)
 
-    # ------------------------------------------------------------------ helpers
     def today(self) -> date:
         return date.today()
 
@@ -71,7 +70,6 @@ class StayHub:
                     best = season
         return best
 
-    # ------------------------------------------------------------------ pricing
     def check_promo(self, code: str, check_in: str, nights: int) -> dict:
         """R9: a promo code must exist, cover the check-in date, fit the stay and have uses left."""
         promo = self.store.promo(code or "")
@@ -100,17 +98,17 @@ class StayHub:
             day = start + timedelta(days=i)
             price, tags = base, []
             season = self._season(day.isoformat())
-            if season:                                                     # R17 seasonal rates
+            if season:
                 price *= float(season["multiplier"])
                 tags.append(season["name"])
-            if day.weekday() in WEEKEND_DAYS:                              # R7
+            if day.weekday() in WEEKEND_DAYS:
                 price *= 1 + WEEKEND_SURCHARGE
                 tags.append("Weekend")
             price = round(price, 2)
             per_night.append({"day": day.isoformat(), "price": price, "tags": tags})
             subtotal += price
         subtotal = round(subtotal, 2)
-        long_stay = round(subtotal * LONG_STAY_DISCOUNT, 2) if nights > LONG_STAY_NIGHTS else 0.0      # R2
+        long_stay = round(subtotal * LONG_STAY_DISCOUNT, 2) if nights > LONG_STAY_NIGHTS else 0.0
         after = subtotal - long_stay
         tier_pct, tier_name = 0, ""
         if guest_id:
@@ -130,7 +128,7 @@ class StayHub:
             if extra is None:
                 raise ValidationError("That extra service does not exist", "lookup")
             qty = int(item.get("quantity", 1) or 1)
-            if not 1 <= qty <= 20:                                         # R12
+            if not 1 <= qty <= 20:
                 raise ValidationError("Quantity must be between 1 and 20", "R12")
             mult = {"stay": 1, "night": nights, "person": max(1, adults + children)}[extra["per"]]
             lines.append({"id": extra["id"], "name": extra["name"], "icon": extra["icon"], "quantity": qty,
@@ -143,7 +141,6 @@ class StayHub:
                 "rooms_total": rooms_total, "extras": lines, "extras_total": extras_total, "grand": grand,
                 "deposit": round(grand * DEPOSIT_RATE, 2), "discount": round(long_stay + tier_off + promo_off, 2)}
 
-    # ------------------------------------------------------------------ browsing
     def _card(self, room: dict, amen: dict, favs: set, check_in: str, check_out: str, guest_id: int | None, free_ids: set | None) -> dict:
         card = {k: room[k] for k in ("id", "number", "type", "title", "description", "floor", "capacity", "beds", "size_m2",
                                       "view", "theme", "status")}
@@ -232,11 +229,10 @@ class StayHub:
             out.append({"day": text, "price": round(price), "busy": busy, "season": season["name"] if season else ""})
         return out
 
-    # ------------------------------------------------------------------ booking
     def _check_capacity(self, room: dict, adults: int, children: int) -> None:
         if adults < 1:
             raise ValidationError("At least one adult is needed", "R10")
-        if adults + children > room["capacity"]:                          # R10
+        if adults + children > room["capacity"]:
             raise ValidationError("This room sleeps fewer guests", "R10")
 
     def book(self, room_id: int, guest_id: int, check_in: str, check_out: str, adults: int = 1, children: int = 0,
@@ -275,7 +271,7 @@ class StayHub:
 
     def add_extra(self, reservation_id: int, extra_id: int, quantity: int = 1) -> dict:
         res = self._res(reservation_id)
-        if res["status"] not in ("booked", "checked_in"):                 # R12
+        if res["status"] not in ("booked", "checked_in"):
             raise ValidationError("Extras can only be added to a live stay", "R12")
         extra = self.store.extra(extra_id)
         if extra is None:
@@ -302,7 +298,7 @@ class StayHub:
             raise ValidationError("Choose how it is paid", "R13")
         if res["status"] == "cancelled":
             raise ValidationError("A cancelled reservation cannot take payments", "R13")
-        if value > res["balance"] + 0.001:                                 # R13
+        if value > res["balance"] + 0.001:
             raise ValidationError("The payment is more than the balance", "R13")
         self.store.add_payment(reservation_id, value, method, kind if kind in ("deposit", "payment") else "payment")
         return self.reservation(reservation_id)
@@ -323,14 +319,14 @@ class StayHub:
     def check_in(self, reservation_id: int) -> dict:
         res = self._res(reservation_id)
         room = self._room(res["room_id"])
-        if res["status"] == "booked" and self.today() >= parse_day(res["check_in"]) and room["status"] != "available":   # R15
+        if res["status"] == "booked" and self.today() >= parse_day(res["check_in"]) and room["status"] != "available":
             raise ValidationError("Room is not ready yet", "R15")
         self.service.check_in(reservation_id, today=self.today())
         return self.reservation(reservation_id)
 
     def check_out(self, reservation_id: int) -> dict:
         res = self.reservation(reservation_id)
-        if res["status"] == "checked_in" and res["balance"] > 0.009:       # R14
+        if res["status"] == "checked_in" and res["balance"] > 0.009:
             raise ValidationError("Settle the balance before check-out", "R14")
         self.service.check_out(reservation_id, today=self.today())
         self.store.add_task(res["room_id"], "cleaning", "", "Check-out clean, room " + res["room_number"])
@@ -349,10 +345,9 @@ class StayHub:
         self.db.connect().commit()
         return self.reservation(reservation_id)
 
-    # ----------------------------------------------------------------- reviews
     def add_review(self, reservation_id: int, rating: Any, comment: str) -> dict:
         res = self._res(reservation_id)
-        if res["status"] != "checked_out":                                 # R11
+        if res["status"] != "checked_out":
             raise ValidationError("You can review a stay after check-out", "R11")
         if self.store.review_for(reservation_id):
             raise ValidationError("You already reviewed this stay", "R11")
@@ -371,7 +366,6 @@ class StayHub:
         self._room(room_id)
         return {"favorite": self.store.toggle_favorite(guest_id, room_id)}
 
-    # ------------------------------------------------------------------ guests
     def guests(self) -> list[dict]:
         out = []
         for g in self.store.guest_rows():
@@ -408,7 +402,6 @@ class StayHub:
         ids = self.store.favorites(guest_id)
         return [r for r in self.explore(guest_id)["rooms"] if r["id"] in ids]
 
-    # ------------------------------------------------------------- housekeeping
     def tasks(self) -> dict:
         rows = self.store.tasks()
         rooms = self.store.room_rows()
@@ -420,7 +413,7 @@ class StayHub:
         self._room(room_id)
         if kind not in TASK_KINDS:
             raise ValidationError("Unknown task type", "format")
-        if kind == "repair":                                               # R15
+        if kind == "repair":
             self.service.set_room_status(room_id, "maintenance")
         self.store.add_task(room_id, kind, (assignee or "").strip(), (note or "").strip()[:200])
         return self.tasks()
@@ -466,7 +459,6 @@ class StayHub:
             self.store.link_amenity(room.id, int(aid))
         return self.store.room_row(room.id) or {}
 
-    # ------------------------------------------------------------ rates & promos
     def rates(self) -> dict:
         return {"seasons": self.store.seasons(), "promos": self.store.promos(), "extras": self.store.extras(),
                 "weekend": WEEKEND_SURCHARGE, "long_stay_nights": LONG_STAY_NIGHTS, "long_stay": LONG_STAY_DISCOUNT,
@@ -521,7 +513,6 @@ class StayHub:
         self.store.add_extra_service(name.strip(), value, per, icon or "star")
         return self.rates()
 
-    # ---------------------------------------------------------------- front desk
     def desk_book(self, f: dict) -> dict:
         gid = f.get("guest_id")
         if not gid:
@@ -634,7 +625,6 @@ class StayHub:
         avg = round(sum(r["rating"] for r in rows) / len(rows), 1) if rows else 0
         return {"reviews": rows, "average": avg, "count": len(rows)}
 
-    # ------------------------------------------------------------------ reports
     def report(self, month: str) -> dict:
         rows = self.service.occupancy_report(month)
         first = datetime.strptime(month, "%Y-%m").date()

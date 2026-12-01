@@ -39,16 +39,13 @@ class StayDeskTestCase(unittest.TestCase):
     def day(self, offset: int) -> str:
         return (self.start + timedelta(days=offset)).isoformat()
 
-    # 1 ---------------------------------------------------------------- R1
     def test_overlapping_booking_is_rejected(self):
         self.service.book(self.room.id, self.mona.id, self.day(0), self.day(3))
         with self.assertRaises(ValidationError) as ctx:
             self.service.book(self.room.id, self.omar.id, self.day(2), self.day(5))
         self.assertEqual(ctx.exception.message, "Dates overlap another booking")
-        # back-to-back is fine: checkout day is free
         self.service.book(self.room.id, self.omar.id, self.day(3), self.day(5))
 
-    # 2 ---------------------------------------------------------------- R2
     def test_six_nights_get_ten_percent_off(self):
         quote = self.service.quote(self.room.id, self.day(0), self.day(6))
         self.assertEqual(quote.nights, 6)
@@ -58,19 +55,16 @@ class StayDeskTestCase(unittest.TestCase):
         short = self.service.quote(self.room.id, self.day(0), self.day(5))
         self.assertEqual(short.discount, 0.0)
 
-    # 3 ---------------------------------------------------------------- R3
     def test_checkout_before_checkin_is_rejected(self):
         with self.assertRaises(ValidationError) as ctx:
             self.service.book(self.room.id, self.mona.id, self.day(4), self.day(2))
         self.assertEqual(ctx.exception.message, "Check-out must be after check-in")
 
-    # 4 ---------------------------------------------------------------- R4
     def test_stay_longer_than_thirty_nights_is_rejected(self):
         with self.assertRaises(ValidationError) as ctx:
             self.service.book(self.room.id, self.mona.id, self.day(0), self.day(31))
         self.assertEqual(ctx.exception.message, "Stay must be 1-30 nights")
 
-    # 5 ---------------------------------------------------------------- R5
     def test_check_in_before_the_check_in_date_is_rejected(self):
         reservation = self.service.book(self.room.id, self.mona.id, self.day(3), self.day(5))
         with self.assertRaises(ValidationError) as ctx:
@@ -80,9 +74,7 @@ class StayDeskTestCase(unittest.TestCase):
                                         today=self.start + timedelta(days=3))
         self.assertEqual(checked.status, "checked_in")
 
-    # 6 ---------------------------------------------------------------- R6
     def test_late_cancellation_charges_one_night(self):
-        # check-in tomorrow: less than 48 hours away, so a night is charged
         soon_in = (date.today() + timedelta(days=1)).isoformat()
         soon_out = (date.today() + timedelta(days=3)).isoformat()
         reservation = self.service.book(self.room.id, self.mona.id, soon_in, soon_out)
@@ -95,20 +87,16 @@ class StayDeskTestCase(unittest.TestCase):
         self.assertEqual(free["fee"], 0.0)
         self.assertEqual(free["message"], "Cancelled free of charge")
 
-    # 7 ---------------------------------------------------------------- R7
     def test_weekend_nights_cost_more(self):
-        # find a Friday inside the stay and compare with a Sun-Thu stay
         quote = self.service.quote(self.room.id, self.day(0), self.day(7))
         self.assertGreater(quote.weekend_extra, 0)
         self.assertGreater(quote.weekend_nights, 0)
 
-    # 8 ---------------------------------------------------------------- R8
     def test_room_under_maintenance_cannot_be_booked(self):
         with self.assertRaises(ValidationError) as ctx:
             self.service.book(self.broken.id, self.mona.id, self.day(0), self.day(2))
         self.assertEqual(ctx.exception.message, "Room not available")
 
-    # 9 ------------------------------------------------------- check-out flow
     def test_check_out_marks_the_room_for_cleaning(self):
         reservation = self.service.book(self.room.id, self.mona.id,
                                         date.today().isoformat(),
@@ -117,20 +105,18 @@ class StayDeskTestCase(unittest.TestCase):
         self.service.check_out(reservation.id, today=date.today())
         self.assertEqual(self.service.room(self.room.id).status, "cleaning")
 
-    # 10 ------------------------------------------------------------ search
     def test_search_hides_booked_and_broken_rooms(self):
         self.service.book(self.room.id, self.mona.id, self.day(0), self.day(3))
         free = [f["room"].number for f in self.service.search(self.day(0), self.day(3))]
         self.assertNotIn("204", free)
-        self.assertNotIn("103", free)          # maintenance
+        self.assertNotIn("103", free)
         self.assertIn("305", free)
 
-    # 11 --------------------------------------------------- occupancy report
     def test_occupancy_report_and_csv(self):
         self.service.book(self.room.id, self.mona.id, self.day(0), self.day(3))
         month = self.start.strftime("%Y-%m")
         rows = self.service.occupancy_report(month)
-        self.assertTrue(28 <= len(rows) <= 31)          # one row per day of the month
+        self.assertTrue(28 <= len(rows) <= 31)
         sold = sum(r["rooms_sold"] for r in rows)
         self.assertGreaterEqual(sold, 3)
         path = self.service.export_report_csv(month, folder=self.tmp.name + "_reports")
@@ -139,7 +125,6 @@ class StayDeskTestCase(unittest.TestCase):
             text = fh.read()
         self.assertIn("date,rooms_sold,occupancy_pct,revenue", text)
 
-    # 12 ------------------------------------------------------- guest rules
     def test_bad_phone_and_duplicate_id_are_rejected(self):
         with self.assertRaises(ValidationError) as ctx:
             self.service.add_guest("Bad Phone", "123", "11111222223333")

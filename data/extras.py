@@ -35,7 +35,6 @@ class HotelStore:
         self.conn.commit()
         return int(cur.lastrowid or 0)
 
-    # ------------------------------------------------------------------ rooms
     def room_rows(self) -> list[dict]:
         return self._all(
             "SELECT r.*, COALESCE(AVG(v.rating), 0) AS rating, COUNT(v.id) AS reviews "
@@ -70,7 +69,6 @@ class HotelStore:
     def link_amenity(self, room_id: int, amenity_id: int) -> None:
         self._run("INSERT OR IGNORE INTO room_amenities (room_id, amenity_id) VALUES (?,?)", (room_id, amenity_id))
 
-    # ----------------------------------------------------------------- guests
     def guest_row(self, guest_id: int) -> dict | None:
         return self._one("SELECT * FROM guests WHERE id = ?", (guest_id,))
 
@@ -92,7 +90,6 @@ class HotelStore:
     def add_points(self, guest_id: int, points: int) -> None:
         self._run("UPDATE guests SET points = MAX(0, points + ?) WHERE id = ?", (points, guest_id))
 
-    # ----------------------------------------------------------- reservations
     _RES = ("SELECT r.*, ro.number AS room_number, ro.type AS room_type, ro.theme, ro.title AS room_title, ro.floor, "
             "g.name AS guest_name, g.email AS guest_email, g.phone AS guest_phone, "
             "COALESCE((SELECT SUM(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END) FROM payments p WHERE p.reservation_id = r.id), 0) AS paid, "
@@ -134,7 +131,6 @@ class HotelStore:
             self._run("UPDATE reservations SET " + ", ".join(f"{k} = ?" for k in sets) + " WHERE id = ?",
                       tuple(fields[k] for k in sets) + (reservation_id,))
 
-    # ------------------------------------------------- extras, payments, bills
     def extras(self) -> list[dict]:
         return self._all("SELECT * FROM extras ORDER BY id")
 
@@ -163,7 +159,6 @@ class HotelStore:
         return self._all("SELECT substr(paid_at, 1, 10) AS day, method, kind, amount FROM payments "
                          "WHERE substr(paid_at, 1, 10) >= ? AND substr(paid_at, 1, 10) < ?", (start, end))
 
-    # ---------------------------------------------------- seasons and promos
     def seasons(self) -> list[dict]:
         return self._all("SELECT * FROM seasons ORDER BY start_day")
 
@@ -186,7 +181,6 @@ class HotelStore:
     def use_promo(self, code: str) -> None:
         self._run("UPDATE promo_codes SET uses_left = uses_left - 1 WHERE code = ? AND uses_left > 0", (code.strip().upper(),))
 
-    # ------------------------------------------------- reviews and favorites
     def reviews(self, room_id: int | None = None, limit: int = 50) -> list[dict]:
         where, params = ("WHERE v.room_id = ? ", (room_id,)) if room_id else ("", ())
         return self._all("SELECT v.*, g.name AS guest_name, g.country, ro.number AS room_number, ro.title AS room_title "
@@ -213,7 +207,6 @@ class HotelStore:
         self._run("INSERT INTO favorites (guest_id, room_id) VALUES (?,?)", (guest_id, room_id))
         return True
 
-    # ------------------------------------------------------------ housekeeping
     def tasks(self, status: str | None = None) -> list[dict]:
         where, params = ("WHERE t.status = ? ", (status,)) if status else ("", ())
         return self._all("SELECT t.*, ro.number AS room_number, ro.floor, ro.status AS room_status FROM housekeeping_tasks t "
@@ -239,7 +232,6 @@ class HotelStore:
         row = self._one("SELECT COUNT(*) AS n FROM housekeeping_tasks WHERE room_id = ? AND status <> 'done' AND kind IN ('cleaning','repair')", (room_id,))
         return int(row["n"]) if row else 0
 
-    # ---------------------------------------------------------------- reports
     def revenue_by_type(self, start: str, end: str) -> list[dict]:
         return self._all("SELECT ro.type AS label, COALESCE(SUM(r.total), 0) AS value, COUNT(*) AS n FROM reservations r "
                          "JOIN rooms ro ON ro.id = r.room_id WHERE r.status IN ('checked_in','checked_out') "

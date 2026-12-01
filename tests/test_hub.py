@@ -71,7 +71,7 @@ class HubTestCase(unittest.TestCase):
         self.hub.store.add_extra_service("Breakfast", 10, "person", "utensils")
         res = self.book()
         res = self.hub.add_extra(res["id"], 1, 1)
-        self.assertEqual(res["extras_total"], 20.0)       # per person, 2 adults
+        self.assertEqual(res["extras_total"], 20.0)
         self.rule(lambda: self.hub.add_extra(res["id"], 1, 99), "Quantity must be between 1 and 20")
 
     def test_r14_r15_checkout_needs_payment_and_creates_cleaning(self):

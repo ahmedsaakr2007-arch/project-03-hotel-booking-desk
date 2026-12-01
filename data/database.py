@@ -7,8 +7,6 @@ import sqlite3
 import sys
 
 if getattr(sys, "frozen", False):
-    # Packaged exe (PyInstaller): read bundled files from its temp folder,
-    # keep the database next to the exe so it survives restarts.
     _RESOURCE_DIR = getattr(sys, "_MEIPASS")
     _RUN_DIR = os.path.dirname(sys.executable)
 else:
@@ -27,7 +25,6 @@ class Database:
         self.path = path or DEFAULT_DB
         self._conn: sqlite3.Connection | None = None
 
-    # ------------------------------------------------------------------ setup
     def connect(self) -> sqlite3.Connection:
         if self._conn is None:
             self._conn = sqlite3.connect(self.path, check_same_thread=False)
@@ -48,7 +45,6 @@ class Database:
     def reset(self) -> None:
         self.init_schema()
 
-    # ------------------------------------------------------------------ rooms
     def add_room(self, number: str, room_type: str, price_per_night: float,
                  status: str = "available") -> int:
         cur = self.connect().execute(
@@ -83,7 +79,6 @@ class Database:
         self.connect().execute("DELETE FROM rooms WHERE id = ?", (room_id,))
         self.connect().commit()
 
-    # ----------------------------------------------------------------- guests
     def add_guest(self, name: str, phone: str, id_number: str) -> int:
         cur = self.connect().execute(
             "INSERT INTO guests (name, phone, id_number) VALUES (?,?,?)",
@@ -108,7 +103,6 @@ class Database:
     def list_guests(self) -> list[sqlite3.Row]:
         return self.connect().execute("SELECT * FROM guests ORDER BY name").fetchall()
 
-    # ----------------------------------------------------------- availability
     def free_rooms(self, start: str, end: str, room_type: str | None = None) -> list[sqlite3.Row]:
         """Rooms with no live reservation touching [start, end)."""
         sql = ("SELECT r.* FROM rooms r WHERE r.status = 'available' AND NOT EXISTS ("
@@ -133,7 +127,6 @@ class Database:
             params.append(ignore_reservation_id)
         return int(self.connect().execute(sql, params).fetchone()["n"]) > 0
 
-    # ----------------------------------------------------------- reservations
     def add_reservation(self, room_id: int, guest_id: int, check_in: str,
                         check_out: str, nights: int, total: float) -> int:
         cur = self.connect().execute(
