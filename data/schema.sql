@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS seasons;
 DROP TABLE IF EXISTS room_amenities;
 DROP TABLE IF EXISTS amenities;
 DROP TABLE IF EXISTS reservations;
+DROP TABLE IF EXISTS rate_plans;
 DROP TABLE IF EXISTS guests;
 DROP TABLE IF EXISTS rooms;
 
@@ -47,6 +48,13 @@ CREATE TABLE guests (
     CHECK (length(phone) BETWEEN 8 AND 15)
 );
 
+CREATE TABLE rate_plans (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    name      TEXT    NOT NULL UNIQUE,
+    includes  TEXT    NOT NULL DEFAULT '',      -- what the plan covers, in plain words
+    per_night REAL    NOT NULL DEFAULT 0 CHECK (per_night >= 0)
+);
+
 CREATE TABLE reservations (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     room_id    INTEGER NOT NULL REFERENCES rooms(id)  ON DELETE RESTRICT,
@@ -64,6 +72,10 @@ CREATE TABLE reservations (
     promo_code TEXT    NOT NULL DEFAULT '',
     discount   REAL    NOT NULL DEFAULT 0 CHECK (discount >= 0),
     requests   TEXT    NOT NULL DEFAULT '',
+    plan_id       INTEGER REFERENCES rate_plans(id),   -- the rate plan the stay was sold on
+    plan_name     TEXT    NOT NULL DEFAULT '',          -- kept on the stay, so an old booking keeps its plan
+    plan_includes TEXT    NOT NULL DEFAULT '',
+    plan_total    REAL    NOT NULL DEFAULT 0 CHECK (plan_total >= 0),
     CHECK (check_out > check_in)
 );
 

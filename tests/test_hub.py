@@ -56,6 +56,26 @@ class HubTestCase(unittest.TestCase):
         self.rule(lambda: self.book(promo="TEST10", guest_id=other, check_in=(self.today + timedelta(days=30)).isoformat(),
                                     check_out=(self.today + timedelta(days=32)).isoformat()), "This promo code has been used up")
 
+    def test_rate_plan_rides_on_the_booking(self):
+        self.hub.store.add_plan("Breakfast included", "The room, taxes and breakfast for every guest.", 9)
+        plan = [p for p in self.hub.store.plans() if p["name"] == "Breakfast included"][0]
+        quote = self.hub.quote(self.room.id, self.ci, self.co, "", self.guest, [], 2, 0, plan["id"])
+        self.assertEqual(quote["plan"]["name"], "Breakfast included")
+        self.assertEqual(quote["plan_total"], 18.0)                     # 2 nights x 9
+        self.assertAlmostEqual(quote["grand"], round(quote["rooms_total"] + 18.0, 2), places=2)
+        res = self.book(plan_id=plan["id"])
+        self.assertEqual(res["plan_name"], "Breakfast included")
+        self.assertEqual(res["plan_includes"], "The room, taxes and breakfast for every guest.")
+        self.assertEqual(res["plan_total"], 18.0)
+        self.assertAlmostEqual(res["grand"], round(res["total"] + res["extras_total"] + 18.0, 2), places=2)
+        plain = self.book(check_in=(self.today + timedelta(days=40)).isoformat(),
+                          check_out=(self.today + timedelta(days=41)).isoformat())
+        self.assertEqual(plain["plan_name"], "")
+        self.assertEqual(plain["plan_total"], 0.0)
+        self.rule(lambda: self.book(plan_id=999, check_in=(self.today + timedelta(days=50)).isoformat(),
+                                    check_out=(self.today + timedelta(days=51)).isoformat()),
+                  "That rate plan does not exist")
+
     def test_r10_capacity(self):
         self.rule(lambda: self.book(adults=2, children=1), "This room sleeps fewer guests")
 

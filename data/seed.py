@@ -53,6 +53,10 @@ EXTRAS = [("Breakfast buffet", 9, "person", "utensils"), ("Airport transfer", 35
           ("Late check-out", 25, "stay", "clock"), ("Extra bed", 15, "night", "bed"), ("Dinner for two", 60, "stay", "utensils"),
           ("Laundry bag", 12, "stay", "box")]
 
+PLANS = [("Room only", "The room and taxes. Breakfast is charged separately.", 0),
+         ("Breakfast included", "The room, taxes and the breakfast buffet for every guest.", 9),
+         ("Half board", "The room, taxes, breakfast and dinner for every guest.", 24)]
+
 GUESTS = [("Mona Ali", "01012345678", "29001011234567", "mona.ali@mail.test", "Egypt"),
           ("Omar Khaled", "01123456789", "29002022345678", "omar.khaled@mail.test", "Egypt"),
           ("Sara Hassan", "01234567891", "29503033456789", "sara.hassan@mail.test", "Egypt"),
@@ -102,6 +106,8 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
             st.link_amenity(room.id, idx + 1)
     for name, price, per, icon in EXTRAS:
         st.add_extra_service(name, price, per, icon)
+    for name, includes, per_night in PLANS:
+        st.add_plan(name, includes, per_night)
     st.add_season("Winter holidays", f"{today.year}-12-15", f"{today.year + 1}-01-05", 1.35)
     st.add_season("Spring break", f"{today.year}-04-01", f"{today.year}-04-20", 1.15)
     st.add_season("Summer peak", f"{today.year}-07-01", f"{today.year}-08-31", 1.25)
@@ -120,13 +126,16 @@ def seed(db_path: str | None = None, today: date | None = None) -> Database:
     sources = ["web", "web", "web", "desk", "phone", "agency"]
     made: list[dict] = []
 
+    plan_ids = [p["id"] for p in st.plans()]
+
     def place(room_id: int, guest_id: int, start: date, nights: int, source: str, extras: list | None = None, promo: str = "") -> dict | None:
         adults = min(caps[room_id], rng.choice([1, 2, 2, 2]))
         children = 1 if caps[room_id] - adults >= 1 and rng.random() < 0.3 else 0
         try:
             r = hub.book(room_id, guest_id, start.isoformat(), (start + timedelta(days=nights)).isoformat(), adults, children,
                          promo if nights >= 2 else "", extras or [], rng.choice(["card", "card", "cash", "transfer"]), source,
-                         rng.choice(["", "", "Late arrival", "High floor please", "Quiet room", "Anniversary trip"]))
+                         rng.choice(["", "", "Late arrival", "High floor please", "Quiet room", "Anniversary trip"]),
+                         None, plan_ids[len(made) % len(plan_ids)])
         except ValidationError:
             return None
         made.append(r)

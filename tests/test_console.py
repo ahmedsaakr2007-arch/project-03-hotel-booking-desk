@@ -40,10 +40,13 @@ class StayDeskTestCase(unittest.TestCase):
         return (self.start + timedelta(days=offset)).isoformat()
 
     def test_overlapping_booking_is_rejected(self):
-        self.service.book(self.room.id, self.mona.id, self.day(0), self.day(3))
+        first = self.service.book(self.room.id, self.mona.id, self.day(0), self.day(3))
         with self.assertRaises(ValidationError) as ctx:
             self.service.book(self.room.id, self.omar.id, self.day(2), self.day(5))
-        self.assertEqual(ctx.exception.message, "Dates overlap another booking")
+        # The message names the booking it clashes with, not just the rule.
+        start, end = (date.fromisoformat(self.day(n)).strftime("%d %b").lstrip("0") for n in (0, 3))
+        self.assertEqual(ctx.exception.message,
+                         "Dates overlap reservation SD-%05d (Mona Ali, %s to %s)" % (first.id, start, end))
         self.service.book(self.room.id, self.omar.id, self.day(3), self.day(5))
 
     def test_six_nights_get_ten_percent_off(self):

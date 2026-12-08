@@ -16,7 +16,7 @@ from data.database import Database
 from data.extras import HotelStore
 from .exceptions import ValidationError
 from .models import (LATE_CANCEL_HOURS, LONG_STAY_DISCOUNT, LONG_STAY_NIGHTS, MAX_NIGHTS, WEEKEND_DAYS,
-                     WEEKEND_SURCHARGE, parse_day)
+                     WEEKEND_SURCHARGE, parse_day, reservation_code)
 from .services import ReservationService
 
 DEPOSIT_RATE = 0.20
@@ -84,7 +84,8 @@ class StayHub:
         return promo
 
     def quote(self, room_id: int, check_in: str, check_out: str, promo: str = "", guest_id: int | None = None,
-              extras: list | None = None, adults: int = 1, children: int = 0) -> dict:
+              extras: list | None = None, adults: int = 1, children: int = 0,
+              plan_id: int | None = None) -> dict:
         room = self._room(room_id)
         start, end = parse_day(check_in), parse_day(check_out)
         if end <= start:
@@ -122,6 +123,12 @@ class StayHub:
             promo_pct = int(row["percent"])
             promo_off = round(after * promo_pct / 100, 2)
         rooms_total = round(after - promo_off, 2)
+        plan, plan_total = None, 0.0
+        if plan_id:
+            plan = self.store.plan(int(plan_id))
+            if plan is None:
+                raise ValidationError("That rate plan does not exist", "lookup")
+            plan_total = round(float(plan["per_night"]) * nights, 2)
         lines = []
         for item in (extras or []):
             extra = self.store.extra(int(item["id"]))
@@ -134,11 +141,13 @@ class StayHub:
             lines.append({"id": extra["id"], "name": extra["name"], "icon": extra["icon"], "quantity": qty,
                           "amount": round(float(extra["price"]) * qty * mult, 2), "per": extra["per"]})
         extras_total = round(sum(x["amount"] for x in lines), 2)
-        grand = round(rooms_total + extras_total, 2)
+        grand = round(rooms_total + extras_total + plan_total, 2)
         return {"room_id": room["id"], "nights": nights, "base_price": base, "per_night": per_night, "subtotal": subtotal,
                 "long_stay": long_stay, "tier": tier_name, "tier_percent": tier_pct, "tier_off": tier_off,
                 "promo": promo.strip().upper() if promo else "", "promo_percent": promo_pct, "promo_off": promo_off,
                 "rooms_total": rooms_total, "extras": lines, "extras_total": extras_total, "grand": grand,
+                "plan": ({"id": plan["id"], "name": plan["name"], "includes": plan["includes"],
+                          "per_night": float(plan["per_night"])} if plan else None), "plan_total": plan_total,
                 "deposit": round(grand * DEPOSIT_RATE, 2), "discount": round(long_stay + tier_off + promo_off, 2)}
 
     def _card(self, room: dict, amen: dict, favs: set, check_in: str, check_out: str, guest_id: int | None, free_ids: set | None) -> dict:
@@ -237,7 +246,7 @@ class StayHub:
 
     def book(self, room_id: int, guest_id: int, check_in: str, check_out: str, adults: int = 1, children: int = 0,
              promo: str = "", extras: list | None = None, method: str = "card", source: str = "web",
-             requests: str = "", deposit: float | None = None) -> dict:
+             requests: str = "", deposit: float | None = None, plan_id: int | None = None) -> dict:
         room = self._room(room_id)
         self._guest(guest_id)
         if source not in SOURCES:
@@ -245,11 +254,15 @@ class StayHub:
         if method not in METHODS:
             raise ValidationError("Choose how the deposit is paid", "R13")
         self._check_capacity(room, adults, children)
-        q = self.quote(room_id, check_in, check_out, promo, guest_id, extras, adults, children)
+        q = self.quote(room_id, check_in, check_out, promo, guest_id, extras, adults, children, plan_id)
         reservation = self.service.book(room_id, guest_id, check_in, check_out)
         self.store.update_reservation(reservation.id, {"total": q["rooms_total"], "adults": adults, "children": children,
                                                        "source": source, "promo_code": q["promo"], "discount": q["discount"],
-                                                       "requests": (requests or "").strip()[:300]})
+                                                       "requests": (requests or "").strip()[:300],
+                                                       "plan_id": q["plan"]["id"] if q["plan"] else None,
+                                                       "plan_name": q["plan"]["name"] if q["plan"] else "",
+                                                       "plan_includes": q["plan"]["includes"] if q["plan"] else "",
+                                                       "plan_total": q["plan_total"]})
         if q["promo"]:
             self.store.use_promo(q["promo"])
         for line in q["extras"]:
@@ -263,10 +276,10 @@ class StayHub:
         res = self._res(reservation_id)
         res["extras"] = self.store.reservation_extras(reservation_id)
         res["payments"] = self.store.payments(reservation_id)
-        res["grand"] = round(float(res["total"]) + float(res["extras_total"]), 2)
+        res["grand"] = round(float(res["total"]) + float(res["extras_total"]) + float(res.get("plan_total") or 0), 2)
         res["balance"] = round(res["grand"] - float(res["paid"]), 2)
         res["review"] = self.store.review_for(reservation_id)
-        res["code"] = "SD-%05d" % res["id"]
+        res["code"] = reservation_code(res["id"])
         return res
 
     def add_extra(self, reservation_id: int, extra_id: int, quantity: int = 1) -> dict:
@@ -461,6 +474,7 @@ class StayHub:
 
     def rates(self) -> dict:
         return {"seasons": self.store.seasons(), "promos": self.store.promos(), "extras": self.store.extras(),
+                "plans": self.store.plans(),
                 "weekend": WEEKEND_SURCHARGE, "long_stay_nights": LONG_STAY_NIGHTS, "long_stay": LONG_STAY_DISCOUNT,
                 "tiers": [{"name": n, "points": p, "percent": pc} for n, p, pc in reversed(TIERS)],
                 "deposit": DEPOSIT_RATE, "late_cancel_hours": LATE_CANCEL_HOURS}
@@ -521,9 +535,11 @@ class StayHub:
             gid = g["id"]
         extras = [{"id": int(i), "quantity": 1} for i in f.get("extras", [])]
         dep = f.get("deposit")
+        plan = f.get("plan_id")
         return self.book(int(f["room_id"]), int(gid), f["check_in"], f["check_out"], int(f.get("adults", 1) or 1),
                          int(f.get("children", 0) or 0), f.get("promo", ""), extras, f.get("method", "cash"),
-                         f.get("source", "desk"), f.get("requests", ""), float(dep) if dep not in (None, "") else 0.0)
+                         f.get("source", "desk"), f.get("requests", ""), float(dep) if dep not in (None, "") else 0.0,
+                         int(plan) if plan not in (None, "", 0, "0") else None)
 
     def desk_search(self, text: str) -> list[dict]:
         if not (text or "").strip():
