@@ -18,6 +18,11 @@ MAX_NIGHTS = 30
 LATE_CANCEL_HOURS = 48
 
 
+def reservation_code(reservation_id: int) -> str:
+    """The code the desk and the guest both see, e.g. SD-00042."""
+    return "SD-%05d" % int(reservation_id)
+
+
 def parse_day(value: str) -> date:
     if not isinstance(value, str):
         raise ValidationError("Dates must look like 2026-12-01", "format")

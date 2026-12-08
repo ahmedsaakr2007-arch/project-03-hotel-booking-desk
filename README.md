@@ -8,6 +8,24 @@ Python app for hotels: room search with live prices, booking with loyalty points
 
 Demo data is created on first run. All names and records in the demo data are made up.
 
+## Screens
+
+![Reservation grid](screenshots/reservation-grid.png)
+
+The front desk opens on the reservation grid: every room down the side, every night across the top, each booking a bar. Click a bar to open the booking, click an empty day to book that room.
+
+![A reservation](screenshots/reservation.png)
+
+A reservation with its rate plan: the plan's name, what it includes and its charge on the bill, then extras, payments and the balance.
+
+![Expected arrivals](screenshots/arrivals.png)
+
+The dashboard: today's arrivals and departures, with the balance each guest still owes.
+
+![A booking that clashes](screenshots/clash.png)
+
+A booking that would overlap another is refused, and the message names the reservation it clashes with. The rate plan is chosen on the same form.
+
 ---
 
 ## Desktop window

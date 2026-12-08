@@ -15,7 +15,7 @@ from data.database import Database
 from .exceptions import ValidationError
 from .models import (LATE_CANCEL_HOURS, MAX_NIGHTS, WEEKEND_DAYS,
                      WEEKEND_SURCHARGE, Guest, PriceBreakdown, PricingPolicy,
-                     Reservation, Room, parse_day)
+                     Reservation, Room, parse_day, reservation_code)
 
 
 class ReservationService:
@@ -90,6 +90,16 @@ class ReservationService:
                         "breakdown": quote})
         return out
 
+    @staticmethod
+    def _clash_message(rows: list[dict]) -> str:
+        """R1: say which booking the dates collide with, so the desk can find it."""
+        first = rows[0]
+        when = " to ".join(parse_day(first[k]).strftime("%d %b").lstrip("0")
+                           for k in ("check_in", "check_out"))
+        more = " and %d more" % (len(rows) - 1) if len(rows) > 1 else ""
+        return ("Dates overlap reservation %s (%s, %s)%s"
+                % (reservation_code(first["id"]), first["guest_name"], when, more))
+
     def _check_dates(self, check_in: str, check_out: str) -> int:
         start = parse_day(check_in)
         end = parse_day(check_out)
@@ -114,8 +124,9 @@ class ReservationService:
 
         if not room.bookable():
             raise ValidationError("Room not available", "R8")
-        if self.db.has_overlap(room.id, check_in, check_out):
-            raise ValidationError("Dates overlap another booking", "R1")
+        clash = self.db.overlapping_reservations(room.id, check_in, check_out)
+        if clash:
+            raise ValidationError(self._clash_message(clash), "R1")
 
         quote = PricingPolicy(room.price_per_night).quote(check_in, check_out)
         reservation = Reservation(0, room.id, guest.id, check_in, check_out,

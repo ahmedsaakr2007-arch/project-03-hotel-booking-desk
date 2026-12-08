@@ -56,7 +56,7 @@
   }
 
   function pageRates(root) {
-    root.appendChild(T('Rates and promos', 'Seasons, promo codes and extra services'));
+    root.appendChild(T('Rates and promos', 'Seasons, promo codes, rate plans and extra services'));
     load('rates').then(function (r) {
       var sn = K.input({type: 'text', placeholder: 'Season name'}), ss = K.input({type: 'date'}), se = K.input({type: 'date'}), sm = K.input({type: 'number', step: '0.05', min: 0.5, max: 3, value: 1.2});
       var pc = K.input({type: 'text', placeholder: 'CODE'}), pp = K.input({type: 'number', min: 1, max: 60, value: 10}), ps = K.input({type: 'date'}), pe = K.input({type: 'date'}), pn = K.input({type: 'number', min: 1, value: 2}), pu = K.input({type: 'number', min: 0, value: 50});
@@ -65,8 +65,10 @@
         h('div', {class: 'form-grid'}, K.field('Name', sn), K.field('From', ss), K.field('To', se), K.field('Factor', sm)), K.btn('Add season', 'primary', function () { SD.post('season/add', {name: sn.value, start: ss.value, end: se.value, multiplier: sm.value}, 'Season added'); }, 'plus'))),
         K.card('Promo codes', h('div', {class: 'stack'}, h('div', {class: 'list'}, r.promos.map(function (p) { return h('div', {class: 'item'}, K.icon('tag', 18), h('div', {class: 'grow'}, h('b', null, p.code + ' - ' + p.percent + '% off'), h('small', null, p.valid_from + ' to ' + p.valid_to + ', min ' + p.min_nights + ' nights')), K.badge(p.uses_left + ' left', p.uses_left ? 'ok' : 'bad')); })),
           h('div', {class: 'form-grid'}, K.field('Code', pc), K.field('Percent', pp), K.field('From', ps), K.field('To', pe), K.field('Minimum nights', pn), K.field('Uses', pu)), K.btn('Add promo', 'primary', function () { SD.post('promo/add', {code: pc.value, percent: pp.value, start: ps.value, end: pe.value, min_nights: pn.value, uses: pu.value}, 'Promo added'); }, 'plus')))));
-      root.appendChild(h('div', {class: 'grid cols-2', style: {marginTop: '18px'}}, K.card('Extra services', h('div', {class: 'stack'}, h('div', {class: 'list'}, r.extras.map(function (x) { return h('div', {class: 'item'}, K.icon(x.icon, 18), h('div', {class: 'grow'}, h('b', null, x.name)), K.badge(money(x.price) + ' per ' + x.per)); })),
+      root.appendChild(h('div', {class: 'grid cols-3', style: {marginTop: '18px'}}, K.card('Extra services', h('div', {class: 'stack'}, h('div', {class: 'list'}, r.extras.map(function (x) { return h('div', {class: 'item'}, K.icon(x.icon, 18), h('div', {class: 'grow'}, h('b', null, x.name)), K.badge(money(x.price) + ' per ' + x.per)); })),
         h('div', {class: 'form-grid'}, K.field('Name', xn), K.field('Price', xp), K.field('Charged', xs)), K.btn('Add service', 'primary', function () { SD.post('service/add', {name: xn.value, price: xp.value, per: xs.value}, 'Service added'); }, 'plus'))),
+        K.card('Rate plans', h('div', {class: 'stack'}, h('div', {class: 'list'}, r.plans.map(function (p) { return h('div', {class: 'item'}, K.icon('tag', 18), h('div', {class: 'grow'}, h('b', null, p.name), h('small', null, p.includes)), K.badge(p.per_night ? '+' + money(p.per_night) + ' a night' : 'Room price', p.per_night ? 'info' : 'ok')); })),
+          h('p', {class: 'muted'}, 'A stay is sold on one of these plans, and the plan it was sold on stays with the booking.'))),
         K.card('Standing rules', h('ul', {class: 'muted'}, h('li', null, 'Weekend nights: +' + Math.round(r.weekend * 100) + '%'), h('li', null, 'Stays over ' + r.long_stay_nights + ' nights: -' + Math.round(r.long_stay * 100) + '%'), h('li', null, 'Online deposit: ' + Math.round(r.deposit * 100) + '%'), h('li', null, 'Free cancellation until ' + r.late_cancel_hours + ' hours before check-in'),
           r.tiers.map(function (t) { return h('li', null, t.name + ' from ' + t.points + ' points: ' + t.percent + '% off'); })))));
     });

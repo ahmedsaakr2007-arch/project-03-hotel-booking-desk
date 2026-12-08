@@ -125,7 +125,8 @@ class HotelStore:
                          (like, like, text.strip()))
 
     def update_reservation(self, reservation_id: int, fields: dict) -> None:
-        allowed = ("total", "adults", "children", "source", "promo_code", "discount", "requests")
+        allowed = ("total", "adults", "children", "source", "promo_code", "discount", "requests",
+                   "plan_id", "plan_name", "plan_includes", "plan_total")
         sets = [k for k in fields if k in allowed]
         if sets:
             self._run("UPDATE reservations SET " + ", ".join(f"{k} = ?" for k in sets) + " WHERE id = ?",
@@ -136,6 +137,16 @@ class HotelStore:
 
     def extra(self, extra_id: int) -> dict | None:
         return self._one("SELECT * FROM extras WHERE id = ?", (extra_id,))
+
+    def plans(self) -> list[dict]:
+        return self._all("SELECT * FROM rate_plans ORDER BY per_night, id")
+
+    def plan(self, plan_id: int) -> dict | None:
+        return self._one("SELECT * FROM rate_plans WHERE id = ?", (plan_id,))
+
+    def add_plan(self, name: str, includes: str, per_night: float) -> int:
+        return self._run("INSERT INTO rate_plans (name, includes, per_night) VALUES (?,?,?)",
+                         (name, includes, per_night))
 
     def add_extra_service(self, name: str, price: float, per: str, icon: str) -> int:
         return self._run("INSERT INTO extras (name, price, per, icon) VALUES (?,?,?,?)", (name, price, per, icon))

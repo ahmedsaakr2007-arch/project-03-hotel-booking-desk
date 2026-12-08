@@ -12,7 +12,7 @@
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', broom: 'M14 3l7 7-5 3-5-5zM11 8L3 20l5-2 7-7', tag: 'M3 12V4h8l10 10-8 8z', sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'};
   Object.keys(ICO).forEach(function (k) { K.registerIcon(k, ICO[k]); });
   var GUEST_NAV = [['explore', 'search', 'Explore'], ['trips', 'bed', 'My trips'], ['saved', 'heart', 'Saved'], ['profile', 'user', 'Profile'], ['settings', 'cog', 'Settings']];
-  var DESK_NAV = [['dashboard', 'grid', 'Dashboard'], ['grid', 'calendar', 'Reservation grid'], ['newres', 'plus', 'New reservation'], ['reservations', 'list', 'Reservations'],
+  var DESK_NAV = [['grid', 'calendar', 'Reservation grid'], ['dashboard', 'grid', 'Dashboard'], ['newres', 'plus', 'New reservation'], ['reservations', 'list', 'Reservations'],
     ['rooms', 'bed', 'Rooms'], ['housekeeping', 'broom', 'Housekeeping'], ['guests', 'users', 'Guests'], ['rates', 'tag', 'Rates and promos'], ['reports', 'chart', 'Reports'], ['reviews', 'star', 'Reviews'], ['settings', 'cog', 'Settings']];
   SD.GUEST_NAV = GUEST_NAV; SD.DESK_NAV = DESK_NAV;
 
@@ -42,7 +42,7 @@
   SD.showGate = function () {
     $('#portal').hidden = true; var g = $('#gate'); g.hidden = false; K.clear(g);
     var mode = 'login', form = h('div', {class: 'stack'}), tabs = h('div', {class: 'tabs'});
-    function enter(s) { SD.setSession(s); g.hidden = true; location.hash = s.role === 'desk' ? '#/dashboard' : '#/explore'; SD.start(); }
+    function enter(s) { SD.setSession(s); g.hidden = true; location.hash = s.role === 'desk' ? '#/grid' : '#/explore'; SD.start(); }
     function tabBtn(id, label) { return h('button', {type: 'button', class: mode === id ? 'on' : '', onclick: function () { mode = id; draw(); }}, label); }
     function draw() {
       K.clear(tabs); tabs.appendChild(tabBtn('login', 'Login')); tabs.appendChild(tabBtn('signup', 'Sign up')); K.clear(form);
@@ -132,16 +132,27 @@
       var r = d.room, box = h('div', {class: 'stack'}), ci = K.input({type: 'date', value: q.ci}), co = K.input({type: 'date', value: q.co});
       var ad = K.select([1, 2, 3, 4, 5, 6].map(function (n) { return [n, String(n)]; }), q.adults), ch = K.select([0, 1, 2, 3].map(function (n) { return [n, String(n)]; }), q.children);
       var promo = K.input({type: 'text', placeholder: 'Promo code', 'aria-label': 'Promo code'}), quoteBox = h('div'), cal = h('div'), go = K.btn('Book now', 'primary', function () {
-        q = {ci: ci.value, co: co.value, adults: +ad.value, children: +ch.value}; SD.saveSearch(q); sessionStorage.setItem('sd_promo', promo.value.trim()); SD.go('checkout/' + r.id); });
+        q = {ci: ci.value, co: co.value, adults: +ad.value, children: +ch.value}; SD.saveSearch(q); sessionStorage.setItem('sd_promo', promo.value.trim());
+        sessionStorage.setItem('sd_plan', planSel.value); SD.go('checkout/' + r.id); });
+      var plans = [], planSel = K.select([['', 'Room only']], ''), planNote = h('p', {class: 'muted', style: {marginTop: '4px'}}, 'The room and taxes.');
+      A('rates').then(function (z) {
+        plans = z.plans || [];
+        plans.forEach(function (p) { planSel.appendChild(h('option', {value: p.id}, p.name + (p.per_night ? ' (+' + K.money(p.per_night) + ' a night)' : ''))); });
+      });
+      planSel.addEventListener('change', function () {
+        var p = plans.filter(function (x) { return String(x.id) === planSel.value; })[0];
+        planNote.textContent = p ? p.includes : 'The room and taxes.'; quote();
+      });
       function quote() {
         K.clear(quoteBox);
-        A('quote', {room_id: r.id, check_in: ci.value, check_out: co.value, promo: promo.value.trim(), guest_id: SD.gid(), adults: +ad.value, children: +ch.value}).then(function (z) {
+        A('quote', {room_id: r.id, check_in: ci.value, check_out: co.value, promo: promo.value.trim(), guest_id: SD.gid(), adults: +ad.value, children: +ch.value, plan_id: planSel.value}).then(function (z) {
           go.disabled = !r.available && r.status !== 'available';
           z.per_night.length < 8 && z.per_night.forEach(function (n) { quoteBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, SD.d(n.day) + (n.tags.length ? ' - ' + n.tags.join(', ') : '')), h('span', null, K.money(n.price)))); });
           if (z.per_night.length >= 8) quoteBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, z.nights + ' nights'), h('span', null, K.money(z.subtotal))));
           if (z.long_stay) quoteBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, 'Long stay discount'), h('span', null, '-' + K.money(z.long_stay))));
           if (z.tier_off) quoteBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, z.tier + ' member discount'), h('span', null, '-' + K.money(z.tier_off))));
           if (z.promo_off) quoteBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, 'Promo ' + z.promo), h('span', null, '-' + K.money(z.promo_off))));
+          if (z.plan) quoteBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, 'Rate plan: ' + z.plan.name), h('span', null, K.money(z.plan_total))));
           quoteBox.appendChild(h('div', {class: 'sum-line total'}, h('span', null, 'Total'), h('span', null, K.money(z.rooms_total))));
         }).catch(function (e) { quoteBox.appendChild(h('p', {class: 'note-red'}, e.message)); go.disabled = true; });
       }
@@ -169,7 +180,8 @@
         K.card('Guest reviews', h('div', null, r.reviews ? h('div', {class: 'score-box'}, h('div', {class: 'big'}, r.rating.toFixed(1)), h('div', {class: 'bars-r'}, dist)) : h('p', {class: 'empty'}, 'No reviews yet'),
           d.reviews.map(function (v) { return h('div', {class: 'review'}, K.avatar(v.guest_name, 38), h('div', null, h('b', null, v.guest_name + ' - ' + v.rating + '/10'), h('small', null, ' ' + v.country), h('p', null, v.comment))); })))),
         h('aside', {class: 'book-box'}, K.card(null, h('div', {class: 'stack'}, h('div', {class: 'row between'}, h('div', {class: 'price'}, h('b', null, K.money(r.price)), h('small', null, 'per night')), r.reviews ? h('div', {class: 'rate'}, h('b', null, r.rating.toFixed(1))) : null),
-          h('div', {class: 'form-grid'}, K.field('Check-in', ci), K.field('Check-out', co), K.field('Adults', ad), K.field('Children', ch)), K.field('Promo code', promo, 'Try WELCOME10'), quoteBox, go,
+          h('div', {class: 'form-grid'}, K.field('Check-in', ci), K.field('Check-out', co), K.field('Adults', ad), K.field('Children', ch)),
+          K.field('Rate plan', h('div', null, planSel, planNote)), K.field('Promo code', promo, 'Try WELCOME10'), quoteBox, go,
           h('button', {class: 'btn ghost', type: 'button', onclick: function () { SD.post('favorite', {gid: SD.gid(), room_id: r.id}, r.favorite ? 'Removed from saved' : 'Saved'); }}, K.icon('heart', 16), r.favorite ? 'Saved' : 'Save for later'))))));
       quote(); drawCal(ci.value.slice(0, 7));
     });
@@ -177,17 +189,19 @@
 
   /* ------------------------------------------------------------ checkout */
   function pageCheckout(root) {
-    var id = SD.arg(), q = SD.search(), pick = {}, method = 'card', promo = sessionStorage.getItem('sd_promo') || '';
+    var id = SD.arg(), q = SD.search(), pick = {}, method = 'card', promo = sessionStorage.getItem('sd_promo') || '',
+      planId = sessionStorage.getItem('sd_plan') || '';
     SD.load('room?' + qs({id: id, gid: SD.gid(), ci: q.ci, co: q.co})).then(function (d) {
       var r = d.room, sumBox = h('div'), notes = h('textarea', {placeholder: 'Late arrival, quiet room, baby cot...', 'aria-label': 'Special requests'}), payBox = h('div', {class: 'pay-opts'}), exBox = h('div', {class: 'list'});
       var pc = K.input({type: 'text', value: promo, placeholder: 'Promo code'});
       function items() { return Object.keys(pick).map(function (k) { return {id: +k, quantity: 1}; }); }
       function sum() {
         K.clear(sumBox);
-        A('quote', {room_id: r.id, check_in: q.ci, check_out: q.co, promo: pc.value.trim(), guest_id: SD.gid(), extras: items(), adults: q.adults, children: q.children}).then(function (z) {
+        A('quote', {room_id: r.id, check_in: q.ci, check_out: q.co, promo: pc.value.trim(), guest_id: SD.gid(), extras: items(), adults: q.adults, children: q.children, plan_id: planId}).then(function (z) {
           sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, z.nights + ' nights x ' + K.money(z.base_price)), h('span', null, K.money(z.subtotal))));
           [['Long stay discount', z.long_stay], [z.tier + ' member discount', z.tier_off], ['Promo ' + z.promo, z.promo_off]].forEach(function (x) { if (x[1]) sumBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, x[0]), h('span', null, '-' + K.money(x[1])))); });
           z.extras.forEach(function (x) { sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, x.name), h('span', null, K.money(x.amount)))); });
+          if (z.plan) sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, 'Rate plan: ' + z.plan.name), h('span', null, K.money(z.plan_total))));
           sumBox.appendChild(h('div', {class: 'sum-line total'}, h('span', null, 'Total'), h('span', null, K.money(z.grand))));
           sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, 'Pay now (20% deposit)'), h('b', null, K.money(z.deposit))));
         }).catch(function (e) { sumBox.appendChild(h('p', {class: 'note-red'}, e.message)); });
@@ -203,8 +217,8 @@
         K.card('Make your stay better', exBox), K.card('Special requests', notes), K.card('Pay the deposit with', payBox)),
         h('aside', {class: 'book-box'}, K.card(null, h('div', {class: 'stack'}, Scene.card(r.theme, r.id), h('div', null, h('h3', null, r.title), h('p', {class: 'muted'}, r.beds + ' - ' + r.size_m2 + ' m2')), K.field('Promo code', pc), sumBox,
           K.btn('Confirm booking', 'primary', function () {
-            A('book', {room_id: r.id, guest_id: SD.gid(), check_in: q.ci, check_out: q.co, adults: q.adults, children: q.children, promo: pc.value.trim(), extras: items(), method: method, requests: notes.value})
-              .then(function (res) { sessionStorage.removeItem('sd_promo'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
+            A('book', {room_id: r.id, guest_id: SD.gid(), check_in: q.ci, check_out: q.co, adults: q.adults, children: q.children, promo: pc.value.trim(), extras: items(), method: method, requests: notes.value, plan_id: planId})
+              .then(function (res) { sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
       sum();
     });
   }
@@ -213,7 +227,8 @@
     return h('div', {class: 'ticket'}, Scene.card(res.theme, res.room_id), h('div', {class: 'body'}, h('div', {class: 'row between'}, h('h3', null, res.room_title || ('Room ' + res.room_number)), SD.status(res.status)),
       h('div', {class: 'kv'}, h('div', null, h('small', null, 'Check-in'), h('b', null, SD.dl(res.check_in))), h('div', null, h('small', null, 'Check-out'), h('b', null, SD.dl(res.check_out))), h('div', null, h('small', null, 'Guests'), h('b', null, res.adults + ' + ' + res.children)),
         h('div', null, h('small', null, 'Room'), h('b', null, res.room_number + ' - floor ' + res.floor)), h('div', null, h('small', null, 'Total'), h('b', null, K.money(res.grand))), h('div', null, h('small', null, 'Paid'), h('b', null, K.money(res.paid))),
-        h('div', null, h('small', null, 'Balance'), h('b', null, K.money(res.balance)))), extra));
+        h('div', null, h('small', null, 'Balance'), h('b', null, K.money(res.balance))), h('div', null, h('small', null, 'Rate plan'), h('b', null, res.plan_name || 'Room only'))),
+        res.plan_name && res.plan_includes ? h('p', {class: 'muted', style: {marginTop: '6px'}}, res.plan_includes) : null, extra));
   }
   function pageBooked(root) {
     SD.load('reservation?id=' + SD.arg()).then(function (res) {

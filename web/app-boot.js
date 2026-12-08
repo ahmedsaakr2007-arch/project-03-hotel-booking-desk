@@ -46,7 +46,7 @@
     Object.keys(all).forEach(function (k) {
       pages[k] = function (root) {
         if (!SD.session()) { SD.showGate(); return; }
-        if (SD.isDesk() && SD.GUEST[k]) { SD.go('dashboard'); return; }
+        if (SD.isDesk() && SD.GUEST[k]) { SD.go('grid'); return; }
         if (!SD.isDesk() && SD.DESK[k]) { SD.go('explore'); return; }
         return all[k](root);
       };

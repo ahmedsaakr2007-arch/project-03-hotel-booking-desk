@@ -127,6 +127,19 @@ class Database:
             params.append(ignore_reservation_id)
         return int(self.connect().execute(sql, params).fetchone()["n"]) > 0
 
+    def overlapping_reservations(self, room_id: int, start: str, end: str,
+                                 ignore_reservation_id: int | None = None) -> list[dict]:
+        """The live bookings that already sit on these dates, oldest first, with the guest name."""
+        sql = ("SELECT r.id, r.check_in, r.check_out, g.name AS guest_name FROM reservations r "
+               "JOIN guests g ON g.id = r.guest_id WHERE r.room_id = ? "
+               "AND r.status IN ('booked','checked_in') "
+               "AND r.check_in < ? AND ? < r.check_out")
+        params: list = [room_id, end, start]
+        if ignore_reservation_id is not None:
+            sql += " AND r.id <> ?"
+            params.append(ignore_reservation_id)
+        return [dict(r) for r in self.connect().execute(sql + " ORDER BY r.check_in", params).fetchall()]
+
     def add_reservation(self, room_id: int, guest_id: int, check_in: str,
                         check_out: str, nights: int, total: float) -> int:
         cur = self.connect().execute(
