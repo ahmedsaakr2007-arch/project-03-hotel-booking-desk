@@ -307,7 +307,11 @@ kbd { font-family: inherit; font-size: 11px; padding: 2px 7px; border-radius: 6p
   .gallery .photo:nth-child(4), .gallery .photo:nth-child(5) { display: none; }
   .ticket { grid-template-columns: minmax(0, 1fr); }
   .pay-opts { grid-template-columns: minmax(0, 1fr); }
-  .top-in { flex-wrap: wrap; gap: 10px; padding: 10px 14px; }
+  /* one row of controls under the brand, then the nav: the sign-out icon used to
+     wrap onto a row of its own and leave an empty box beside the language picker */
+  .top-in { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .top-in .lang { max-width: 84px; }
+  .top-in .who { display: none; }
   .nav { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; }
   .nav a { white-space: nowrap; }
   .who span { display: none; }
