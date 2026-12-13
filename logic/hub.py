@@ -559,9 +559,11 @@ class StayHub:
                 continue
             if text and text.lower() not in (r["guest_name"] + r["room_number"]).lower():
                 continue
-            r["grand"] = round(float(r["total"]) + float(r["extras_total"]), 2)
+            # the rate plan is part of what the guest pays (breakfast included, half board),
+            # so the desk list must not total the stay without it
+            r["grand"] = round(float(r["total"]) + float(r["extras_total"]) + float(r.get("plan_total") or 0), 2)
             r["balance"] = round(r["grand"] - float(r["paid"]), 2)
-            r["code"] = "SD-%05d" % r["id"]
+            r["code"] = reservation_code(r["id"])
             out.append(r)
         return sorted(out, key=lambda r: r["check_in"], reverse=True)
 
