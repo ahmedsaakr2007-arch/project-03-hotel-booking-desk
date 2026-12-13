@@ -24,6 +24,30 @@
   SD.arg = function () { return (location.hash || '').replace(/^#\/?/, '').split('/')[1] || ''; };
   SD.load = function (path) { return A(path).catch(function (e) { K.fail(e); throw e; }); };
   SD.post = function (path, body, ok) { return A(path, body).then(function (r) { if (ok) K.toast(ok); K.refresh(); return r; }).catch(function (e) { K.fail(e); }); };
+  /* A booking the visitor made is kept in this browser: the demo server keeps a
+     database per instance, so a reservation can land on an instance that never
+     saw it. SD.myReservations is the one read path that merges the two. */
+  var BKEY = 'sd_bookings';
+  SD.bookings = function () { try { return JSON.parse(localStorage.getItem(BKEY) || '[]'); } catch (e) { return []; } };
+  SD.putBooking = function (b) {
+    var all = SD.bookings().filter(function (x) { return x.id !== b.id; });
+    all.unshift(b);
+    try { localStorage.setItem(BKEY, JSON.stringify(all.slice(0, 30))); } catch (e) {}
+    return b;
+  };
+  SD.patchBooking = function (id, patch) {
+    var all = SD.bookings(), hit = null;
+    all.forEach(function (x) { if (x.id === Number(id)) { Object.keys(patch).forEach(function (k) { x[k] = patch[k]; }); hit = x; } });
+    if (hit) { try { localStorage.setItem(BKEY, JSON.stringify(all)); } catch (e) {} }
+    return hit;
+  };
+  SD.findBooking = function (id) { var hit = null; SD.bookings().forEach(function (x) { if (x.id === Number(id)) hit = x; }); return hit; };
+  SD.myReservations = function (rows) {
+    var seen = {}, out = (rows || []).slice();
+    out.forEach(function (t) { seen[t.id] = 1; });
+    SD.bookings().forEach(function (b) { if (!seen[b.id]) out.push(b); });
+    return out;
+  };
   SD.title = function (t, sub, actions) { return h('div', {class: 'page-title'}, h('div', null, h('h2', null, t), sub ? h('p', null, sub) : null), actions ? h('div', {class: 'row'}, actions) : null); };
   SD.d = function (iso) { return K.date(iso.slice(0, 10), {month: 'short', day: 'numeric'}); };
   SD.dl = function (iso) { return K.date(iso.slice(0, 10), {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'}); };
@@ -39,6 +63,20 @@
   function amenIcon(a) { return h('div', null, K.icon(a.icon, 18), a.name); }
 
   /* ------------------------------------------------------------ sign in */
+  /* The front desk is a staff entrance, so it asks for the desk passcode. The
+     demo prints the code on the same screen: it is a demo, not a security
+     boundary, and pretending otherwise would be worse than saying so. */
+  function deskGate(enter) {
+    var pin = K.input({type: 'password', placeholder: 'Passcode', 'aria-label': 'Desk passcode', autocomplete: 'off'});
+    var m = K.modal('Front desk', h('div', {class: 'stack'}, K.field('Passcode', pin),
+      h('p', {class: 'muted'}, 'The demo passcode is 2468. The real system signs staff in with their own account.')),
+      [h('button', {class: 'btn ghost', type: 'button', onclick: function () { m.close(); }}, 'Cancel'),
+       h('button', {class: 'btn primary', type: 'button', onclick: function () {
+         if (pin.value.trim() === '2468') { m.close(); enter({role: 'desk', id: 0, name: 'Front desk'}); }
+         else K.toast('That passcode is not right', 'error');
+       }}, 'Open the desk')]);
+    setTimeout(function () { try { pin.focus(); } catch (e) {} }, 60);
+  }
   SD.showGate = function () {
     $('#portal').hidden = true; var g = $('#gate'); g.hidden = false; K.clear(g);
     var mode = 'login', form = h('div', {class: 'stack'}), tabs = h('div', {class: 'tabs'});
@@ -69,7 +107,7 @@
     g.appendChild(h('section', {class: 'gate-form'}, h('div', {class: 'gate-tools'}, K.langPicker(), K.themeButton()),
       h('span', {class: 'brandmark'}, h('i', null, K.icon('hotel', 22)), 'StayDesk'), h('h2', null, 'Welcome'), h('p', {class: 'sub'}, 'Sign in to book rooms and manage your trips.'), tabs, form,
       h('div', {class: 'desk-link'}, h('div', null, h('b', null, 'Hotel staff?'), h('small', null, 'Open the front desk: arrivals, grid, housekeeping')),
-        h('button', {class: 'btn soft', type: 'button', onclick: function () { enter({role: 'desk', id: 0, name: 'Front desk'}); }}, 'Open front desk'))));
+        h('button', {class: 'btn soft', type: 'button', onclick: function () { deskGate(enter); }}, 'Open front desk'))));
   };
 
   /* ------------------------------------------------------------ explore */
@@ -218,7 +256,7 @@
         h('aside', {class: 'book-box'}, K.card(null, h('div', {class: 'stack'}, Scene.card(r.theme, r.id), h('div', null, h('h3', null, r.title), h('p', {class: 'muted'}, r.beds + ' - ' + r.size_m2 + ' m2')), K.field('Promo code', pc), sumBox,
           K.btn('Confirm booking', 'primary', function () {
             A('book', {room_id: r.id, guest_id: SD.gid(), check_in: q.ci, check_out: q.co, adults: q.adults, children: q.children, promo: pc.value.trim(), extras: items(), method: method, requests: notes.value, plan_id: planId})
-              .then(function (res) { sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
+              .then(function (res) { SD.putBooking(res); sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
       sum();
     });
   }
@@ -227,13 +265,22 @@
     return h('div', {class: 'ticket'}, Scene.card(res.theme, res.room_id), h('div', {class: 'body'}, h('div', {class: 'row between'}, h('h3', null, res.room_title || ('Room ' + res.room_number)), SD.status(res.status)),
       h('div', {class: 'kv'}, h('div', null, h('small', null, 'Check-in'), h('b', null, SD.dl(res.check_in))), h('div', null, h('small', null, 'Check-out'), h('b', null, SD.dl(res.check_out))), h('div', null, h('small', null, 'Guests'), h('b', null, res.adults + ' + ' + res.children)),
         h('div', null, h('small', null, 'Room'), h('b', null, res.room_number + ' - floor ' + res.floor)), h('div', null, h('small', null, 'Total'), h('b', null, K.money(res.grand))), h('div', null, h('small', null, 'Paid'), h('b', null, K.money(res.paid))),
-        h('div', null, h('small', null, 'Balance'), h('b', null, K.money(res.balance))), h('div', null, h('small', null, 'Rate plan'), h('b', null, res.plan_name || 'Room only'))),
+        h('div', null, h('small', null, 'Balance'), h('b', null, K.money(res.balance))), h('div', null, h('small', null, 'Rate plan'), h('b', null, res.plan_name || 'Room only')),
+        res.code ? h('div', null, h('small', null, 'Booking code'), h('b', null, res.code)) : null),
         res.plan_name && res.plan_includes ? h('p', {class: 'muted', style: {marginTop: '6px'}}, res.plan_includes) : null, extra));
   }
   function pageBooked(root) {
-    SD.load('reservation?id=' + SD.arg()).then(function (res) {
+    var rid = SD.arg();
+    /* A() rather than SD.load(): the fallback below is the answer, so the
+       failure must not raise its own error toast over the booking we can show. */
+    A('reservation?id=' + rid).catch(function () {
+      var s2 = SD.findBooking(rid);
+      if (!s2) throw new Error('That booking is not on the demo server any more, and this browser has no copy of it.');
+      return s2;
+    }).then(function (res) {
       root.appendChild(h('div', {class: 'steps'}, h('span', {class: 'done'}, h('i', null, '1'), 'Choose room'), h('hr'), h('span', {class: 'done'}, h('i', null, '2'), 'Your details'), h('hr'), h('span', {class: 'on'}, h('i', null, '3'), 'Confirmation')));
-      root.appendChild(h('div', {class: 'confirm'}, h('div', {class: 'tick'}, K.icon('check', 44)), h('h2', null, 'Your booking is now confirmed!'), h('p', {class: 'muted'}, 'Booking code '), h('span', {class: 'codebox'}, res.code)));
+      root.appendChild(h('div', {class: 'confirm'}, h('div', {class: 'tick'}, K.icon('check', 44)), h('h2', null, 'Your booking is now confirmed!'), h('p', {class: 'muted'}, 'Booking code '), h('span', {class: 'codebox'}, res.code),
+        h('p', {class: 'muted'}, 'In this demo the booking is kept in this browser, so it is still here after a reload. The real system holds the room and emails the confirmation.')));
       root.appendChild(h('div', {style: {maxWidth: '860px', margin: '22px auto'}, class: 'stack'}, ticket(res), K.card('Your trip starts ' + SD.dl(res.check_in), h('div', {class: 'list'}, h('div', {class: 'item'}, K.icon('clock', 18), 'Check-in from 3 PM'), h('div', {class: 'item'}, K.icon('clock', 18), 'Check-out until 11 AM'),
         res.extras.map(function (x) { return h('div', {class: 'item'}, K.icon(x.icon, 18), x.name + ' x' + x.quantity); }))),
         h('div', {class: 'row'}, K.btn('See my trips', 'primary', function () { SD.go('trips'); }), K.btn('Print', 'ghost', function () { window.print(); }, 'printer'), K.btn('Keep exploring', 'ghost', function () { SD.go('explore'); }))));
@@ -243,7 +290,14 @@
   /* ------------------------------------------------------------ trips, saved, profile */
   function tripCard(t) {
     var acts = h('div', {class: 'row'});
-    if (t.status === 'booked') acts.appendChild(K.btn('Cancel booking', 'ghost sm', function () { K.confirm('Cancel this booking?', 'Free before 48 hours of check-in, otherwise one night is charged.', 'Cancel booking', function () { A('cancel', {id: t.id}).then(function (z) { K.toast(z.message); K.refresh(); }).catch(K.fail); }, true); }, 'x'));
+    if (t.status === 'booked') acts.appendChild(K.btn('Cancel booking', 'ghost sm', function () { K.confirm('Cancel this booking?', 'Free before 48 hours of check-in, otherwise one night is charged.', 'Cancel booking', function () {
+      A('cancel', {id: t.id}).then(function (z) { SD.patchBooking(t.id, {status: 'cancelled'}); K.toast(z.message); K.refresh(); })
+        .catch(function () {
+          var s3 = SD.patchBooking(t.id, {status: 'cancelled'});
+          if (s3) { K.toast('Cancelled in this browser: the demo server never had this booking'); K.refresh(); }
+          else K.toast('That booking is not on the demo server any more', 'error');
+        });
+    }, true); }, 'x'));
     if (t.status === 'checked_out' && !t.review) acts.appendChild(K.btn('Rate your stay', 'primary sm', function () { reviewModal(t); }, 'star'));
     if (t.review) acts.appendChild(K.badge('You rated it ' + t.review.rating + '/10', 'ok'));
     acts.appendChild(K.btn('Details', 'soft sm', function () { SD.go('booked/' + t.id); }));
@@ -260,8 +314,9 @@
     SD.load('profile?gid=' + SD.gid()).then(function (p) {
       var sets = {up: ['Upcoming', function (t) { return t.status === 'booked' || t.status === 'checked_in'; }], past: ['Past', function (t) { return t.status === 'checked_out'; }], gone: ['Cancelled', function (t) { return t.status === 'cancelled'; }]};
       function draw() { K.clear(tabs); K.clear(list); Object.keys(sets).forEach(function (k) { tabs.appendChild(h('button', {type: 'button', class: 'chip' + (k === cur ? ' on' : ''), onclick: function () { cur = k; draw(); }}, sets[k][0])); });
-        var rows = p.trips.filter(sets[cur][1]); if (!rows.length) list.appendChild(h('p', {class: 'empty'}, 'Nothing here yet')); rows.forEach(function (t) { list.appendChild(tripCard(t)); }); }
+        var rows = SD.myReservations(p.trips).filter(sets[cur][1]); if (!rows.length) list.appendChild(h('p', {class: 'empty'}, 'Nothing here yet')); rows.forEach(function (t) { list.appendChild(tripCard(t)); }); }
       draw(); root.appendChild(tabs); root.appendChild(list);
+      if (SD.bookings().length) root.appendChild(h('p', {class: 'muted'}, 'Bookings made in this browser stay here even when the demo server has forgotten them: it keeps its database per instance.'));
     });
   }
   function pageSaved(root) {
