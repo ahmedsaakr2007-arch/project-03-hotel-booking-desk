@@ -60,6 +60,17 @@
     function draw() {
       K.loading(box);
       A('grid?start=' + start + '&days=' + days).then(function (g) {
+        /* One merge for the desk too: a booking this browser made is on no
+           instance's grid, so it is folded in here rather than shown nowhere. */
+        (SD.bookings() || []).forEach(function (b) {
+          var room = (g.rooms || []).filter(function (r) { return r.id === b.room_id; })[0];
+          if (!room || (room.bars || []).some(function (x) { return x.id === b.id; })) return;
+          var a = Math.round((new Date(b.check_in) - new Date(g.start)) / 86400000);
+          var z = Math.round((new Date(b.check_out) - new Date(g.start)) / 86400000);
+          if (z <= 0 || a >= g.days) return;
+          room.bars.push({id: b.id, guest: (b.guest_name || (SD.session() && SD.session().name) || 'You'), from: Math.max(0, a), to: Math.min(g.days, z), status: b.status,
+            check_in: b.check_in, check_out: b.check_out, nights: b.nights, open_left: a < 0, open_right: z > g.days, mine: true});
+        });
         K.clear(box); var cols = 'repeat(' + g.days + ', minmax(52px, 1fr))', tpl = '140px ' + cols, table = h('div', {class: 'tl-table'});
         var head = h('div', {class: 'tl-row tl-head', style: {gridTemplateColumns: tpl}}, h('div', {class: 'tl-name'}, 'Room'));
         g.heads.forEach(function (d) { head.appendChild(h('div', {class: 'tl-day' + (d.weekend ? ' we' : '') + (d.today ? ' today' : ''), title: d.sold + ' rooms sold'}, K.date(d.day, {weekday: 'short'}), h('b', null, +d.day.slice(8)), d.pct + '%')); });
