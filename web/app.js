@@ -191,7 +191,7 @@
           if (z.tier_off) quoteBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, z.tier + ' member discount'), h('span', null, '-' + K.money(z.tier_off))));
           if (z.promo_off) quoteBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, 'Promo ' + z.promo), h('span', null, '-' + K.money(z.promo_off))));
           if (z.plan) quoteBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, 'Rate plan: ' + z.plan.name), h('span', null, K.money(z.plan_total))));
-          quoteBox.appendChild(h('div', {class: 'sum-line total'}, h('span', null, 'Total'), h('span', null, K.money(z.rooms_total))));
+          quoteBox.appendChild(h('div', {class: 'sum-line total'}, h('span', null, 'Total'), h('span', null, K.money(z.grand))));
         }).catch(function (e) { quoteBox.appendChild(h('p', {class: 'note-red'}, e.message)); go.disabled = true; });
       }
       [ci, co, ad, ch].forEach(function (x) { x.addEventListener('change', quote); }); promo.addEventListener('change', quote);
@@ -236,7 +236,7 @@
       function sum() {
         K.clear(sumBox);
         A('quote', {room_id: r.id, check_in: q.ci, check_out: q.co, promo: pc.value.trim(), guest_id: SD.gid(), extras: items(), adults: q.adults, children: q.children, plan_id: planId}).then(function (z) {
-          sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, z.nights + ' nights x ' + K.money(z.base_price)), h('span', null, K.money(z.subtotal))));
+          sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, 'Room charges, ' + z.nights + ' nights'), h('span', null, K.money(z.subtotal))));
           [['Long stay discount', z.long_stay], [z.tier + ' member discount', z.tier_off], ['Promo ' + z.promo, z.promo_off]].forEach(function (x) { if (x[1]) sumBox.appendChild(h('div', {class: 'sum-line off'}, h('span', null, x[0]), h('span', null, '-' + K.money(x[1])))); });
           z.extras.forEach(function (x) { sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, x.name), h('span', null, K.money(x.amount)))); });
           if (z.plan) sumBox.appendChild(h('div', {class: 'sum-line'}, h('span', null, 'Rate plan: ' + z.plan.name), h('span', null, K.money(z.plan_total))));
