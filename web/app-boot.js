@@ -35,6 +35,10 @@
       var bar = $('#deskbar'); K.clear(bar);
       bar.appendChild(h('button', {class: 'find', type: 'button', onclick: SD.deskSearch}, K.icon('search', 16), h('span', null, 'Search guests, rooms, bookings'), h('kbd', null, 'Ctrl K')));
       bar.appendChild(h('span', {class: 'date-chip'}, K.date(K.today(), {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'})));
+      /* The sidebar footer is below the fold on a phone, so the two ways out of
+         the desk live in the bar, where they are reachable at any width. */
+      bar.appendChild(h('button', {class: 'btn ghost sm', type: 'button', title: 'Leave the desk and go back to the guest site', onclick: function () { SD.setSession(null); location.hash = ''; SD.showGate(); }}, K.icon('home', 16), 'Guest site'));
+      bar.appendChild(h('button', {class: 'icon-btn', 'aria-label': 'Sign out of the desk', title: 'Sign out', onclick: function () { SD.setSession(null); location.hash = ''; SD.showGate(); }}, K.icon('logout', 18)));
     }
   }
   var booted = false;
