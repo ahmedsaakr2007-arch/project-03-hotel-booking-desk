@@ -171,7 +171,10 @@
       var ad = K.select([1, 2, 3, 4, 5, 6].map(function (n) { return [n, String(n)]; }), q.adults), ch = K.select([0, 1, 2, 3].map(function (n) { return [n, String(n)]; }), q.children);
       var promo = K.input({type: 'text', placeholder: 'Promo code', 'aria-label': 'Promo code'}), quoteBox = h('div'), cal = h('div'), go = K.btn('Book now', 'primary', function () {
         q = {ci: ci.value, co: co.value, adults: +ad.value, children: +ch.value}; SD.saveSearch(q); sessionStorage.setItem('sd_promo', promo.value.trim());
-        sessionStorage.setItem('sd_plan', planSel.value); SD.go('checkout/' + r.id); });
+        sessionStorage.setItem('sd_plan', planSel.value);
+        var chosen = plans.filter(function (x) { return String(x.id) === String(planSel.value); })[0];
+        sessionStorage.setItem('sd_plan_name', chosen ? (chosen.name + ' ' + (chosen.includes || '')) : '');
+        SD.go('checkout/' + r.id); });
       var plans = [], planSel = K.select([['', 'Room only']], ''), planNote = h('p', {class: 'muted', style: {marginTop: '4px'}}, 'The room and taxes.');
       A('rates').then(function (z) {
         plans = z.plans || [];
@@ -245,7 +248,16 @@
         }).catch(function (e) { sumBox.appendChild(h('p', {class: 'note-red'}, e.message)); });
       }
       pc.addEventListener('change', sum);
-      d.extras.forEach(function (x) { var row = h('div', {class: 'extra-row'}, K.icon(x.icon, 20), h('div', {class: 'grow'}, h('b', null, x.name), h('small', null, K.money(x.price) + ' per ' + x.per)),
+      /* A rate plan that already includes breakfast must not offer breakfast
+         again as an add-on: a guest cannot be charged for it twice. */
+      var planIncludes = function () {
+        var p = (d.plans || []).filter(function (x) { return String(x.id) === String(planId); })[0];
+        if (p) return String(p.name + ' ' + (p.includes || '')).toLowerCase();
+        return String(sessionStorage.getItem('sd_plan_name') || '').toLowerCase();
+      };
+      d.extras.forEach(function (x) {
+        if (/breakfast/i.test(x.name) && /breakfast/.test(planIncludes())) return;
+        var row = h('div', {class: 'extra-row'}, K.icon(x.icon, 20), h('div', {class: 'grow'}, h('b', null, x.name), h('small', null, K.money(x.price) + ' per ' + x.per)),
         K.btn('Add', 'ghost sm', function () { if (pick[x.id]) delete pick[x.id]; else pick[x.id] = 1; row.classList.toggle('on', !!pick[x.id]); this.textContent = pick[x.id] ? 'Added' : 'Add'; sum(); })); exBox.appendChild(row); });
       [['card', 'Card', 'wallet'], ['cash', 'Cash at desk', 'dollar'], ['transfer', 'Bank transfer', 'globe']].forEach(function (m) { var b = h('button', {type: 'button', class: 'pay-opt' + (m[0] === method ? ' on' : ''), onclick: function () { method = m[0]; K.$$('.pay-opt', payBox).forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); }}, K.icon(m[2], 20), m[1]); payBox.appendChild(b); });
       root.appendChild(h('div', {class: 'steps'}, h('span', {class: 'done'}, h('i', null, '1'), 'Choose room'), h('hr'), h('span', {class: 'on'}, h('i', null, '2'), 'Your details'), h('hr'), h('span', null, h('i', null, '3'), 'Confirmation')));
@@ -256,7 +268,7 @@
         h('aside', {class: 'book-box'}, K.card(null, h('div', {class: 'stack'}, Scene.card(r.theme, r.id), h('div', null, h('h3', null, r.title), h('p', {class: 'muted'}, r.beds + ' - ' + r.size_m2 + ' m2')), K.field('Promo code', pc), sumBox,
           K.btn('Confirm booking', 'primary', function () {
             A('book', {room_id: r.id, guest_id: SD.gid(), check_in: q.ci, check_out: q.co, adults: q.adults, children: q.children, promo: pc.value.trim(), extras: items(), method: method, requests: notes.value, plan_id: planId})
-              .then(function (res) { SD.putBooking(res); sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
+              .then(function (res) { SD.putBooking(res); sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); sessionStorage.removeItem('sd_plan_name'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
       sum();
     });
   }
