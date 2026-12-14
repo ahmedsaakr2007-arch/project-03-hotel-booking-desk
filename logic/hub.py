@@ -56,6 +56,35 @@ class StayHub:
             raise ValidationError("That guest does not exist", "lookup")
         return guest
 
+    def ensure_guest(self, guest_id: int | None, guest: dict | None = None) -> dict:
+        """The demo runs several instances and each has its own copy of the seed, so a
+        guest registered by one request can be missing from the next. The browser
+        keeps the guest it created and sends it with the quote and the booking, so
+        the instance taking the booking registers that guest here instead of
+        turning the visitor away."""
+        row = self.store.guest_row(guest_id) if guest_id else None
+        if row:
+            return row
+        g = guest or {}
+        name = str(g.get("name") or "").strip()
+        phone = str(g.get("phone") or "").strip()
+        ident = str(g.get("id_number") or "").strip()
+        if not (name and ident):
+            raise ValidationError("That guest does not exist", "lookup")
+        for row in self.store.guest_rows():
+            if str(row.get("id_number") or "").strip() == ident:
+                return row
+        email = str(g.get("email") or "").strip()
+        if email:
+            by_mail = self.store.guest_by_email(email)
+            if by_mail:
+                return by_mail
+        created = self.service.add_guest(name, phone, ident)
+        country = str(g.get("country") or "").strip()
+        if email or country:
+            self.store.update_guest(created.id, {"email": email or None, "country": country or "Egypt"})
+        return self._guest(created.id)
+
     def _res(self, reservation_id: int) -> dict:
         res = self.store.reservation(reservation_id)
         if res is None:
@@ -85,7 +114,7 @@ class StayHub:
 
     def quote(self, room_id: int, check_in: str, check_out: str, promo: str = "", guest_id: int | None = None,
               extras: list | None = None, adults: int = 1, children: int = 0,
-              plan_id: int | None = None) -> dict:
+              plan_id: int | None = None, guest: dict | None = None) -> dict:
         room = self._room(room_id)
         start, end = parse_day(check_in), parse_day(check_out)
         if end <= start:
@@ -113,7 +142,7 @@ class StayHub:
         after = subtotal - long_stay
         tier_pct, tier_name = 0, ""
         if guest_id:
-            tier = tier_of(int(self._guest(guest_id)["points"]))
+            tier = tier_of(int(self.ensure_guest(guest_id, guest).get("points") or 0))
             tier_pct, tier_name = tier["percent"], tier["name"]
         tier_off = round(after * tier_pct / 100, 2)
         after -= tier_off
@@ -246,9 +275,10 @@ class StayHub:
 
     def book(self, room_id: int, guest_id: int, check_in: str, check_out: str, adults: int = 1, children: int = 0,
              promo: str = "", extras: list | None = None, method: str = "card", source: str = "web",
-             requests: str = "", deposit: float | None = None, plan_id: int | None = None) -> dict:
+             requests: str = "", deposit: float | None = None, plan_id: int | None = None,
+             guest: dict | None = None) -> dict:
         room = self._room(room_id)
-        self._guest(guest_id)
+        guest_id = self.ensure_guest(guest_id, guest)["id"]
         if source not in SOURCES:
             raise ValidationError("Unknown booking source", "format")
         if method not in METHODS:
