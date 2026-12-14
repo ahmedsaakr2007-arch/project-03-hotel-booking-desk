@@ -35,8 +35,8 @@
    guest does not exist". */
 (function () {
   'use strict';
-  var SD = window.SD, K = window.K;
-  if (!SD || !K || !K.api || K.api.__guestWrapped) return;
+  var K = window.K;
+  if (!K || !K.api || K.api.__guestWrapped) return;
   var KEY = 'sd_guests';
   function kept() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
   function keep(g) {
