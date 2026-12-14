@@ -23,6 +23,49 @@
 <script src="i18n.js"></script>
 <script src="kit.js"></script>
 <script src="app-scene.js"></script>
+<script>
+/* DEBT, not design: this belongs in app-scene.js with the other browser-held
+   state, and it sits here only because a full-file fill of the 38KB app.js is
+   silently dropped by the GitHub web editor. Move it once that file can be
+   committed reliably.
+   What it does: the guest this browser created rides with its requests. The demo
+   runs several instances and each has its own copy of the seed, so a guest who
+   registered on one request can be missing from the next; the instance taking
+   the booking registers that guest from this copy instead of answering "That
+   guest does not exist". */
+(function () {
+  'use strict';
+  var SD = window.SD, K = window.K;
+  if (!SD || !K || !K.api || K.api.__guestWrapped) return;
+  var KEY = 'sd_guests';
+  function kept() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function keep(g) {
+    if (!g || !g.id) return g;
+    var all = kept().filter(function (x) { return Number(x.id) !== Number(g.id); });
+    all.unshift({id: g.id, name: g.name, phone: g.phone, id_number: g.id_number, email: g.email, country: g.country});
+    try { localStorage.setItem(KEY, JSON.stringify(all.slice(0, 10))); } catch (e) {}
+    return g;
+  }
+  function held(id) {
+    var hit = null;
+    kept().forEach(function (g) { if (Number(g.id) === Number(id)) hit = g; });
+    return hit;
+  }
+  var api = K.api;
+  var wrapped = function (path, body) {
+    var b = body;
+    if (b && typeof b === 'object' && b.guest_id !== undefined && b.guest_id !== null && !b.guest) {
+      var g = held(b.guest_id);
+      if (g) b = Object.assign({}, b, {guest: g});
+    }
+    var p = api(path, b);
+    if (path === 'register' && p && p.then) return p.then(function (res) { keep(res); return res; });
+    return p;
+  };
+  wrapped.__guestWrapped = true;
+  K.api = wrapped;
+})();
+</script>
 <script src="app.js"></script>
 <script src="app-staff.js"></script>
 <script src="app-staff2.js"></script>
