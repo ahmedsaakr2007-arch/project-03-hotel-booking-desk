@@ -1,5 +1,13 @@
 # StayDesk - Hotel Booking Desk
 
+## Hosted demo
+Live at https://staydesk-seven-lilac.vercel.app/ - no install.
+The hosted demo seeds its database per instance, so it shows the screens with made-up
+data and keeps your own choices in your browser.
+No card is charged; the booking is a demo reservation.
+Running it locally gives the desktop window and a real SQLite file in the project folder.
+Every name, room and price in the demo is invented.
+
 Python app for hotels: room search with live prices, booking with loyalty points, and a front-desk view for arrivals, room grid and housekeeping.
 
 ## Run
