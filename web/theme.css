@@ -318,7 +318,10 @@ kbd { font-family: inherit; font-size: 11px; padding: 2px 7px; border-radius: 6p
   .main, .portal.desk .main { padding: 18px 14px 60px; }
   .gate-form { padding: 36px 22px; }
   .gate-form h2 { font-size: 32px; }
-  .desk-bar { padding: 10px 14px; }
+  /* the bar ran 34px past a 390 screen: the icon buttons sat outside the box
+     because the row could not wrap. The search field takes its own line. */
+  .desk-bar { padding: 10px 14px; flex-wrap: wrap; row-gap: 8px; }
+  .desk-bar .find { flex-basis: 100%; order: 3; max-width: none; min-width: 0; }
   .searchbar { grid-template-columns: minmax(0, 1fr); }
 }
 .tiles { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
