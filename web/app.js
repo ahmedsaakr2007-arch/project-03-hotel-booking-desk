@@ -268,7 +268,7 @@
         h('aside', {class: 'book-box'}, K.card(null, h('div', {class: 'stack'}, Scene.card(r.theme, r.id), h('div', null, h('h3', null, r.title), h('p', {class: 'muted'}, r.beds + ' - ' + r.size_m2 + ' m2')), K.field('Promo code', pc), sumBox,
           K.btn('Confirm booking', 'primary', function () {
             A('book', {room_id: r.id, guest_id: SD.gid(), check_in: q.ci, check_out: q.co, adults: q.adults, children: q.children, promo: pc.value.trim(), extras: items(), method: method, requests: notes.value, plan_id: planId})
-              .then(function (res) { SD.putBooking(res); sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); sessionStorage.removeItem('sd_plan_name'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
+              .then(function (res) { SD.putBooking(res); sessionStorage.removeItem('sd_promo'); sessionStorage.removeItem('sd_plan'); sessionStorage.removeItem('sd_plan_name'); SD.go('booked/' + res.id); }).catch(K.fail); }, 'check'), h('p', {class: 'muted'}, 'This booking is not real: no room will be held.'), h('p', {class: 'muted'}, 'Free cancellation until 48 hours before check-in.'))))));
       sum();
     });
   }
