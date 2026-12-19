@@ -327,3 +327,99 @@ kbd { font-family: inherit; font-size: 11px; padding: 2px 7px; border-radius: 6p
 .tiles { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .tile b { font-size: 24px; overflow-wrap: anywhere; }
 .page-title .row input, .page-title .row select { width: auto; }
+
+/* ---------------------------------------------------------------- house standard pass
+   Real room photography behind the card text, 44px touch targets, 14px text floor. */
+
+.photo { background: #dfe6f2; }
+.photo .scene { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+
+/* room card: photo behind the text, badge top-left, price and a white pill on the last line */
+.res { position: relative; display: block; min-height: 300px; border-radius: 18px; overflow: hidden; }
+.res .photo { position: absolute; inset: 0; height: auto; min-height: 0; }
+.res .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 12, 30, .05) 0%, rgba(6, 12, 30, .30) 40%, rgba(6, 12, 30, .86) 100%); }
+.res .info { position: relative; z-index: 2; min-height: 300px; justify-content: flex-end; padding: 22px 24px; padding-inline-end: 235px; color: #fff; }
+.res .info h3 { font-size: 24px; line-height: 1.2; }
+.res .info h3 a, .res .info h3 a:hover { color: #fff; }
+.res .info .muted { color: rgba(255, 255, 255, .88); }
+.res .info .tag { background: rgba(255, 255, 255, .18); color: #fff; border: 1px solid rgba(255, 255, 255, .3); }
+.res .info .tag.b { background: rgba(255, 255, 255, .95); color: var(--soft-ink); border-color: transparent; }
+.res .info .rate b { background: #fff; color: var(--ink); }
+.res .info .rate span { color: rgba(255, 255, 255, .88); }
+.res .side-r { position: absolute; z-index: 3; inset-inline-end: 22px; bottom: 22px; border: 0; padding: 0; gap: 10px; align-items: flex-end; justify-content: flex-end; }
+.res .side-r .price { text-align: end; }
+.res .side-r .price b { color: #fff; font-size: 30px; text-shadow: 0 1px 12px rgba(0, 0, 0, .45); }
+.res .side-r .price small { color: rgba(255, 255, 255, .9); }
+.res .side-r .btn.primary { background: #fff; color: var(--ink); border-radius: 999px; padding: 0 22px; min-height: 44px; font-weight: 700; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
+
+.photo .badge-f { top: 12px; bottom: auto; inset-inline-start: 12px; background: rgba(255, 255, 255, .95); color: #0b1b3f; padding: 6px 12px; border-radius: 999px; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); }
+.photo .badge-f.ok { background: rgba(255, 255, 255, .95); color: #0f6a34; }
+.photo .badge-f.no { background: rgba(255, 255, 255, .95); color: #96201f; }
+.heart { top: 12px; }
+
+/* sign-in hero: the lobby photograph behind the copy, not a drawn gradient */
+.gate-art { background: #0b1b3f url("img/rooms/lobby.jpg") center / cover no-repeat; }
+.gate-art .blob { display: none; }
+.gate-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6, 12, 30, .30) 0%, rgba(6, 12, 30, .55) 55%, rgba(6, 12, 30, .84) 100%); }
+.gate-art > * { position: relative; z-index: 2; }
+.gate-art .shots .photo { box-shadow: 0 18px 40px rgba(0, 0, 0, .4); }
+
+/* 44px targets */
+select.lang, .icon-btn, .btn, .demo button, input[type=text], input[type=search], input[type=number],
+input[type=date], input[type=time], input[type=tel], input[type=email], input[type=password] { min-height: 44px; }
+.icon-btn { width: 44px; height: 44px; }
+select.lang { font-size: 14px; padding-block: 8px; }
+.demo button { padding: 10px 16px; border-radius: 999px; }
+
+/* 14px text floor */
+.gate-art .perks span { font-size: 14px; }
+.field-label { font-size: 14px; }
+.demo button { font-size: 14px; }
+.desk-link small { font-size: 14px; }
+.rate span { font-size: 14px; }
+.tag { font-size: 13.5px; }
+.photo .badge-f { font-size: 13.5px; }
+th { font-size: 13.5px; }
+.filters h4 { font-size: 14px; }
+
+@media (max-width: 900px) {
+  .res { min-height: 330px; }
+  .res .info { min-height: 330px; padding: 18px; padding-bottom: 92px; }
+  .res .side-r { inset-inline: 18px; bottom: 16px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .res .side-r .price { text-align: start; }
+  .res .side-r .price b { font-size: 26px; }
+}
+
+/* ---------------------------------------------------------------- house standard pass, part 2
+   Navigation, search fields and card controls to 44px; search labels and badges to 14px. */
+
+.nav a, .sidebar a, .top-in a, .res .info h3 a { min-height: 44px; display: inline-flex; align-items: center; }
+.searchbar select, .searchbar input[type=date] { min-height: 44px; }
+.searchbar .cell-f label { font-size: 14px; letter-spacing: .04em; }
+.filters select, .filters input[type=text], .filters input[type=search] { min-height: 44px; }
+.filters .check input { width: 20px; height: 20px; }
+input[type=range] { height: 44px; }
+button.heart { width: 44px; height: 44px; }
+.res .info .tag, .res .info .tag.b, .photo .badge-f { font-size: 14px; }
+span.avatar { font-size: 14px; }
+.who, .top-in .who b { font-size: 14px; }
+.muted small, small.muted { font-size: 14px; }
+.res .info .muted { font-size: 14px; }
+
+/* a little more weight at the bottom of the room photo so the price and pill always read */
+.res .photo::after { background: linear-gradient(180deg, rgba(6, 12, 30, .08) 0%, rgba(6, 12, 30, .34) 34%, rgba(6, 12, 30, .90) 100%); }
+
+/* ---------------------------------------------------------------- house standard pass, part 3
+   Last small text and the two controls the checker still flags. */
+span.avatar { font-size: 14px; line-height: 1; }
+.res .side-r .price small { font-size: 14px; }
+.icon-btn { flex: 0 0 auto; }
+.filters .check { min-height: 44px; }
+.filters .check input { flex: 0 0 auto; }
+
+.top-in .avatar, .who .avatar { font-size: 14px; }
+
+.tabs button { min-height: 44px; padding-block: 10px; }
+
+.res .info { padding-top: 58px; }
+@media (max-width: 900px) { .res .info { padding-top: 58px; } }

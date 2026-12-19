@@ -22,7 +22,7 @@
     load('explore').then(function (d) {
       d.rooms.forEach(function (r) {
         var st = K.select([['available', 'Available'], ['cleaning', 'Cleaning'], ['maintenance', 'Maintenance']], r.status); st.addEventListener('change', function () { SD.post('room/status', {id: r.id, status: st.value}, 'Room status saved'); });
-        box.appendChild(h('div', {class: 'card'}, Scene.card(r.theme, r.id), h('div', {class: 'pad'}, h('div', {class: 'row between'}, h('b', null, r.number + ' - ' + r.title), K.badge(r.type, 'info')), h('p', {class: 'muted'}, r.beds + ' - ' + r.size_m2 + ' m2 - sleeps ' + r.capacity),
+        box.appendChild(h('div', {class: 'card'}, Scene.card(r.theme, 0), h('div', {class: 'pad'}, h('div', {class: 'row between'}, h('b', null, r.number + ' - ' + r.title), K.badge(r.type, 'info')), h('p', {class: 'muted'}, r.beds + ' - ' + r.size_m2 + ' m2 - sleeps ' + r.capacity),
           h('div', {class: 'row between'}, h('b', null, money(r.price)), r.reviews ? h('span', {class: 'rate'}, h('b', null, r.rating.toFixed(1))) : null), st, K.btn('Edit room', 'soft sm', function () { roomForm({id: r.id, number: r.number, type: r.type, price_per_night: r.price, title: r.title, floor: r.floor, capacity: r.capacity, beds: r.beds, size_m2: r.size_m2, view: r.view, theme: r.theme, description: r.description}); }, 'edit'))));
       });
     });
