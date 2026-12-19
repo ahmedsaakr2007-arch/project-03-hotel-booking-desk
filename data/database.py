@@ -6,6 +6,11 @@ import os
 import sqlite3
 import sys
 
+try:  # the hosted demo talks to Turso; the desktop build never has it
+    import store  # type: ignore
+except Exception:  # pragma: no cover - frozen build without store.py
+    store = None
+
 if getattr(sys, "frozen", False):
     _RESOURCE_DIR = getattr(sys, "_MEIPASS")
     _RUN_DIR = os.path.dirname(sys.executable)
@@ -25,11 +30,24 @@ class Database:
         self.path = path or DEFAULT_DB
         self._conn: sqlite3.Connection | None = None
 
+    def _vis(self) -> str:
+        """The visitor making this request; '' when nobody is signed in."""
+        try:
+            import tenancy
+        except Exception:
+            return ""
+        return tenancy.current()
+
     def connect(self) -> sqlite3.Connection:
         if self._conn is None:
-            self._conn = sqlite3.connect(self.path, check_same_thread=False)
-            self._conn.row_factory = sqlite3.Row
-            self._conn.execute("PRAGMA foreign_keys = ON")
+            if store is not None and store.enabled():
+                # Hosted demo: one Turso database, reached over HTTPS with a
+                # server-side token. Same SQL, same call sites.
+                self._conn = store.connect()  # type: ignore[assignment]
+            else:
+                self._conn = sqlite3.connect(self.path, check_same_thread=False)
+                self._conn.row_factory = sqlite3.Row
+                self._conn.execute("PRAGMA foreign_keys = ON")
         return self._conn
 
     def close(self) -> None:
@@ -81,27 +99,29 @@ class Database:
 
     def add_guest(self, name: str, phone: str, id_number: str) -> int:
         cur = self.connect().execute(
-            "INSERT INTO guests (name, phone, id_number) VALUES (?,?,?)",
-            (name, phone, id_number))
+            "INSERT INTO guests (name, phone, id_number, owner) VALUES (?,?,?,?)",
+            (name, phone, id_number, self._vis()))
         self.connect().commit()
         return int(cur.lastrowid or 0)
 
     def get_guest(self, guest_id: int) -> sqlite3.Row | None:
         return self.connect().execute(
-            "SELECT * FROM guests WHERE id = ?", (guest_id,)).fetchone()
+            "SELECT * FROM guests WHERE id = ? AND (owner = '' OR owner = ?)",
+            (guest_id, self._vis())).fetchone()
 
     def find_guest(self, text: str) -> list[sqlite3.Row]:
         like = f"%{(text or '').strip()}%"
         return self.connect().execute(
-            "SELECT * FROM guests WHERE name LIKE ? OR phone LIKE ? OR id_number LIKE ? "
-            "ORDER BY name", (like, like, like)).fetchall()
+            "SELECT * FROM guests WHERE (name LIKE ? OR phone LIKE ? OR id_number LIKE ?) "
+            "AND (owner = '' OR owner = ?) ORDER BY name", (like, like, like, self._vis())).fetchall()
 
     def guest_by_id_number(self, id_number: str) -> sqlite3.Row | None:
         return self.connect().execute(
-            "SELECT * FROM guests WHERE id_number = ?", (id_number,)).fetchone()
+            "SELECT * FROM guests WHERE id_number = ? AND owner = ?", (id_number, self._vis())).fetchone()
 
     def list_guests(self) -> list[sqlite3.Row]:
-        return self.connect().execute("SELECT * FROM guests ORDER BY name").fetchall()
+        return self.connect().execute(
+            "SELECT * FROM guests WHERE owner = '' OR owner = ? ORDER BY name", (self._vis(),)).fetchall()
 
     def free_rooms(self, start: str, end: str, room_type: str | None = None) -> list[sqlite3.Row]:
         """Rooms with no live reservation touching [start, end)."""
@@ -133,8 +153,8 @@ class Database:
         sql = ("SELECT r.id, r.check_in, r.check_out, g.name AS guest_name FROM reservations r "
                "JOIN guests g ON g.id = r.guest_id WHERE r.room_id = ? "
                "AND r.status IN ('booked','checked_in') "
-               "AND r.check_in < ? AND ? < r.check_out")
-        params: list = [room_id, end, start]
+               "AND r.check_in < ? AND ? < r.check_out AND (g.owner = '' OR g.owner = ?)")
+        params: list = [room_id, end, start, self._vis()]
         if ignore_reservation_id is not None:
             sql += " AND r.id <> ?"
             params.append(ignore_reservation_id)
@@ -143,26 +163,27 @@ class Database:
     def add_reservation(self, room_id: int, guest_id: int, check_in: str,
                         check_out: str, nights: int, total: float) -> int:
         cur = self.connect().execute(
-            "INSERT INTO reservations (room_id, guest_id, check_in, check_out, nights, total) "
-            "VALUES (?,?,?,?,?,?)",
-            (room_id, guest_id, check_in, check_out, nights, total))
+            "INSERT INTO reservations (room_id, guest_id, check_in, check_out, nights, total, owner) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (room_id, guest_id, check_in, check_out, nights, total, self._vis()))
         self.connect().commit()
         return int(cur.lastrowid or 0)
 
     def get_reservation(self, reservation_id: int) -> sqlite3.Row | None:
         return self.connect().execute(
-            "SELECT * FROM reservations WHERE id = ?", (reservation_id,)).fetchone()
+            "SELECT * FROM reservations WHERE id = ? AND (owner = '' OR owner = ?)",
+            (reservation_id, self._vis())).fetchone()
 
     def set_reservation_status(self, reservation_id: int, status: str,
                                total: float | None = None) -> None:
         if total is None:
             self.connect().execute(
-                "UPDATE reservations SET status = ? WHERE id = ?",
-                (status, reservation_id))
+                "UPDATE reservations SET status = ? WHERE id = ? AND (owner = '' OR owner = ?)",
+                (status, reservation_id, self._vis()))
         else:
             self.connect().execute(
-                "UPDATE reservations SET status = ?, total = ? WHERE id = ?",
-                (status, total, reservation_id))
+                "UPDATE reservations SET status = ?, total = ? WHERE id = ? AND (owner = '' OR owner = ?)",
+                (status, total, reservation_id, self._vis()))
         self.connect().commit()
 
     def reservations_between(self, start: str, end: str) -> list[sqlite3.Row]:
@@ -171,29 +192,29 @@ class Database:
             "FROM reservations r JOIN rooms ro ON ro.id = r.room_id "
             "JOIN guests g ON g.id = r.guest_id "
             "WHERE r.status IN ('booked','checked_in','checked_out') "
-            "AND r.check_in < ? AND ? < r.check_out ORDER BY r.check_in",
-            (end, start)).fetchall()
+            "AND r.check_in < ? AND ? < r.check_out AND (g.owner = '' OR g.owner = ?) "
+            "ORDER BY r.check_in", (end, start, self._vis())).fetchall()
 
     def arrivals(self, day: str) -> list[sqlite3.Row]:
         return self.connect().execute(
             "SELECT r.*, ro.number, g.name AS guest_name FROM reservations r "
             "JOIN rooms ro ON ro.id = r.room_id JOIN guests g ON g.id = r.guest_id "
-            "WHERE r.status = 'booked' AND r.check_in = ? ORDER BY ro.number",
-            (day,)).fetchall()
+            "WHERE r.status = 'booked' AND r.check_in = ? AND (g.owner = '' OR g.owner = ?) "
+            "ORDER BY ro.number", (day, self._vis())).fetchall()
 
     def departures(self, day: str) -> list[sqlite3.Row]:
         return self.connect().execute(
             "SELECT r.*, ro.number, g.name AS guest_name FROM reservations r "
             "JOIN rooms ro ON ro.id = r.room_id JOIN guests g ON g.id = r.guest_id "
-            "WHERE r.status = 'checked_in' AND r.check_out = ? ORDER BY ro.number",
-            (day,)).fetchall()
+            "WHERE r.status = 'checked_in' AND r.check_out = ? AND (g.owner = '' OR g.owner = ?) "
+            "ORDER BY ro.number", (day, self._vis())).fetchall()
 
     def in_house(self, day: str) -> list[sqlite3.Row]:
         return self.connect().execute(
             "SELECT r.*, ro.number, g.name AS guest_name FROM reservations r "
             "JOIN rooms ro ON ro.id = r.room_id JOIN guests g ON g.id = r.guest_id "
             "WHERE r.status = 'checked_in' AND r.check_in <= ? AND r.check_out > ? "
-            "ORDER BY ro.number", (day, day)).fetchall()
+            "AND (g.owner = '' OR g.owner = ?) ORDER BY ro.number", (day, day, self._vis())).fetchall()
 
     def occupied_rooms_on(self, day: str) -> int:
         row = self.connect().execute(
