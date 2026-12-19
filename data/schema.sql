@@ -39,11 +39,12 @@ CREATE TABLE guests (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     name      TEXT    NOT NULL,
     phone     TEXT    NOT NULL,
-    id_number TEXT    NOT NULL UNIQUE,
+    id_number TEXT    NOT NULL,
     email     TEXT    NOT NULL DEFAULT '',
     country   TEXT    NOT NULL DEFAULT 'Egypt',
     points    INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
     notes     TEXT    NOT NULL DEFAULT '',
+    owner     TEXT    NOT NULL DEFAULT '',  -- '' = the demo's own data, else a visitor id
     CHECK (length(trim(name)) > 1),
     CHECK (length(phone) BETWEEN 8 AND 15)
 );
@@ -76,6 +77,7 @@ CREATE TABLE reservations (
     plan_name     TEXT    NOT NULL DEFAULT '',          -- kept on the stay, so an old booking keeps its plan
     plan_includes TEXT    NOT NULL DEFAULT '',
     plan_total    REAL    NOT NULL DEFAULT 0 CHECK (plan_total >= 0),
+    owner         TEXT    NOT NULL DEFAULT '',   -- '' = the demo's own data, else a visitor id
     CHECK (check_out > check_in)
 );
 
@@ -168,3 +170,7 @@ CREATE TABLE housekeeping_tasks (
 );
 CREATE INDEX idx_hk_room ON housekeeping_tasks (room_id, status);
 CREATE INDEX idx_rev_room ON reviews (room_id);
+
+-- One guest record per id number per visitor: two visitors may type the same
+-- passport number without colliding.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_guests_id_owner ON guests(id_number, owner);

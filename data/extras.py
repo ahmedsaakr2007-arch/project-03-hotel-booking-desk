@@ -23,6 +23,14 @@ class HotelStore:
     def conn(self) -> sqlite3.Connection:
         return self.db.connect()
 
+    def _vis(self) -> str:
+        """The visitor making this request; '' when nobody is signed in."""
+        try:
+            import tenancy
+        except Exception:
+            return ""
+        return tenancy.current()
+
     def _one(self, sql: str, params: tuple = ()) -> dict | None:
         row = self.conn.execute(sql, params).fetchone()
         return dict(row) if row else None
@@ -70,25 +78,29 @@ class HotelStore:
         self._run("INSERT OR IGNORE INTO room_amenities (room_id, amenity_id) VALUES (?,?)", (room_id, amenity_id))
 
     def guest_row(self, guest_id: int) -> dict | None:
-        return self._one("SELECT * FROM guests WHERE id = ?", (guest_id,))
+        return self._one("SELECT * FROM guests WHERE id = ? AND (owner = '' OR owner = ?)",
+                         (guest_id, self._vis()))
 
     def guest_by_email(self, email: str) -> dict | None:
-        return self._one("SELECT * FROM guests WHERE lower(email) = lower(?)", (email.strip(),))
+        return self._one("SELECT * FROM guests WHERE lower(email) = lower(?) AND owner = ?",
+                         (email.strip(), self._vis()))
 
     def guest_rows(self) -> list[dict]:
         return self._all(
             "SELECT g.*, (SELECT COUNT(*) FROM reservations r WHERE r.guest_id = g.id AND r.status <> 'cancelled') AS stays, "
             "(SELECT COALESCE(SUM(total), 0) FROM reservations r WHERE r.guest_id = g.id AND r.status = 'checked_out') AS spent "
-            "FROM guests g ORDER BY g.name")
+            "FROM guests g WHERE (g.owner = '' OR g.owner = ?) ORDER BY g.name", (self._vis(),))
 
     def update_guest(self, guest_id: int, fields: dict) -> None:
         sets = [k for k in fields if k in ("email", "country", "notes")]
         if sets:
-            self._run("UPDATE guests SET " + ", ".join(f"{k} = ?" for k in sets) + " WHERE id = ?",
-                      tuple(fields[k] for k in sets) + (guest_id,))
+            self._run("UPDATE guests SET " + ", ".join(f"{k} = ?" for k in sets)
+                      + " WHERE id = ? AND (owner = '' OR owner = ?)",
+                      tuple(fields[k] for k in sets) + (guest_id, self._vis()))
 
     def add_points(self, guest_id: int, points: int) -> None:
-        self._run("UPDATE guests SET points = MAX(0, points + ?) WHERE id = ?", (points, guest_id))
+        self._run("UPDATE guests SET points = MAX(0, points + ?) WHERE id = ? AND (owner = '' OR owner = ?)",
+                  (points, guest_id, self._vis()))
 
     _RES = ("SELECT r.*, ro.number AS room_number, ro.type AS room_type, ro.theme, ro.title AS room_title, ro.floor, "
             "g.name AS guest_name, g.email AS guest_email, g.phone AS guest_phone, "
@@ -97,14 +109,17 @@ class HotelStore:
             "FROM reservations r JOIN rooms ro ON ro.id = r.room_id JOIN guests g ON g.id = r.guest_id ")
 
     def reservation(self, reservation_id: int) -> dict | None:
-        return self._one(self._RES + "WHERE r.id = ?", (reservation_id,))
+        return self._one(self._RES + "WHERE r.id = ? AND (r.owner = '' OR r.owner = ?)",
+                         (reservation_id, self._vis()))
 
     def reservations_of(self, guest_id: int) -> list[dict]:
-        return self._all(self._RES + "WHERE r.guest_id = ? ORDER BY r.check_in DESC", (guest_id,))
+        return self._all(self._RES + "WHERE r.guest_id = ? AND (r.owner = '' OR r.owner = ?) "
+                                      "ORDER BY r.check_in DESC", (guest_id, self._vis()))
 
     def reservations_window(self, start: str, end: str) -> list[dict]:
-        return self._all(self._RES + "WHERE r.status <> 'cancelled' AND r.check_in < ? AND r.check_out > ? ORDER BY r.check_in",
-                         (end, start))
+        return self._all(self._RES + "WHERE r.status <> 'cancelled' AND r.check_in < ? AND r.check_out > ? "
+                                     "AND (r.owner = '' OR r.owner = ?) ORDER BY r.check_in",
+                         (end, start, self._vis()))
 
     def reservations_on(self, day: str, kind: str) -> list[dict]:
         if kind == "arrivals":
@@ -117,12 +132,14 @@ class HotelStore:
             where, params = "r.status = 'booked' AND r.check_in < ?", (day,)
         else:
             where, params = "r.status = 'checked_in' AND r.check_in <= ? AND r.check_out > ?", (day, day)
-        return self._all(self._RES + "WHERE " + where + " ORDER BY ro.number", params)
+        return self._all(self._RES + "WHERE " + where + " AND (r.owner = '' OR r.owner = ?) ORDER BY ro.number",
+                         tuple(params) + (self._vis(),))
 
     def search_reservations(self, text: str) -> list[dict]:
         like = f"%{text.strip()}%"
-        return self._all(self._RES + "WHERE g.name LIKE ? OR ro.number LIKE ? OR CAST(r.id AS TEXT) = ? ORDER BY r.check_in DESC LIMIT 40",
-                         (like, like, text.strip()))
+        return self._all(self._RES + "WHERE (g.name LIKE ? OR ro.number LIKE ? OR CAST(r.id AS TEXT) = ?) "
+                                     "AND (r.owner = '' OR r.owner = ?) ORDER BY r.check_in DESC LIMIT 40",
+                         (like, like, text.strip(), self._vis()))
 
     def update_reservation(self, reservation_id: int, fields: dict) -> None:
         allowed = ("total", "adults", "children", "source", "promo_code", "discount", "requests",
@@ -194,9 +211,11 @@ class HotelStore:
 
     def reviews(self, room_id: int | None = None, limit: int = 50) -> list[dict]:
         where, params = ("WHERE v.room_id = ? ", (room_id,)) if room_id else ("", ())
+        scope = (" AND " if where else "WHERE ") + "(g.owner = '' OR g.owner = ?) "
         return self._all("SELECT v.*, g.name AS guest_name, g.country, ro.number AS room_number, ro.title AS room_title "
                          "FROM reviews v JOIN guests g ON g.id = v.guest_id JOIN rooms ro ON ro.id = v.room_id "
-                         + where + "ORDER BY v.created_at DESC, v.id DESC LIMIT " + str(int(limit)), params)
+                         + where + scope + "ORDER BY v.created_at DESC, v.id DESC LIMIT " + str(int(limit)),
+                         tuple(params) + (self._vis(),))
 
     def review_for(self, reservation_id: int) -> dict | None:
         return self._one("SELECT * FROM reviews WHERE reservation_id = ?", (reservation_id,))
