@@ -100,14 +100,16 @@
       }
     }
     draw();
-    var shots = h('div', {class: 'shots'}, Scene.card('sea', 0), Scene.card('pool', 0));
-    g.appendChild(h('section', {class: 'gate-art'}, h('i', {class: 'blob a'}), h('i', {class: 'blob b'}), shots, h('h1', null, 'Find your next stay'),
-      h('p', null, 'Rooms with real prices for your dates, secure booking and points on every stay.'),
-      h('div', {class: 'perks'}, h('span', null, 'Best price for your dates'), h('span', null, 'Free cancellation 48h before'), h('span', null, 'Loyalty points'))));
-    g.appendChild(h('section', {class: 'gate-form'}, h('div', {class: 'gate-tools'}, K.langPicker(), K.themeButton()),
-      h('span', {class: 'brandmark'}, h('i', null, K.icon('hotel', 22)), 'StayDesk'), h('h2', null, 'Welcome'), h('p', {class: 'sub'}, 'Sign in to book rooms and manage your trips.'), tabs, form,
-      h('div', {class: 'desk-link'}, h('div', null, h('b', null, 'Hotel staff?'), h('small', null, 'Open the front desk: arrivals, grid, housekeeping')),
-        h('button', {class: 'btn soft', type: 'button', onclick: function () { deskGate(enter); }}, 'Open front desk'))));
+    g.appendChild(h('section', {class: 'gate-art'}));
+    g.appendChild(h('section', {class: 'gate-form'},
+      h('div', {class: 'gate-intro'}, h('h1', null, 'Find your next stay'),
+        h('p', null, 'Rooms with real prices for your dates, secure booking and points on every stay.'),
+        h('div', {class: 'perks'}, h('span', null, 'Best price for your dates'), h('span', null, 'Free cancellation 48h before'), h('span', null, 'Loyalty points'))),
+      h('div', {class: 'gate-card'},
+        h('span', {class: 'brandmark'}, h('i', null, K.icon('hotel', 22)), 'StayDesk'), h('h2', null, 'Welcome'), h('p', {class: 'sub'}, 'Sign in to book rooms and manage your trips.'), tabs, form,
+        h('div', {class: 'desk-link'}, h('div', null, h('b', null, 'Hotel staff?'), h('small', null, 'Open the front desk: arrivals, grid, housekeeping')),
+          h('button', {class: 'btn soft', type: 'button', onclick: function () { deskGate(enter); }}, 'Open front desk')),
+        h('div', {class: 'gate-tools'}, K.langPicker(), K.themeButton()))));
   };
 
   /* ------------------------------------------------------------ explore */
