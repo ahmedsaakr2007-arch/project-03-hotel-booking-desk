@@ -27,6 +27,11 @@ a { color: var(--accent); }
 .icon-btn[disabled] { opacity: .35; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
 
+/* focus: two rings, checked against the surface behind them */
+.btn:focus-visible, .chip:focus-visible, .tl-bar:focus-visible, .sidebar a:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--focus-inner), 0 0 0 4px var(--focus-outer); }
+.sidebar :focus-visible, .tile:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus-outer), 0 0 0 4px var(--focus-inner); }
+
 /* forms */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-label { font-size: 12.5px; font-weight: 600; color: var(--muted); }
