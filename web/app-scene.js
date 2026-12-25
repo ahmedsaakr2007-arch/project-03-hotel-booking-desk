@@ -25,6 +25,16 @@
     img.src = BASE + name + '.jpg';
     img.alt = ALT[name] || 'Room photograph';
     img.decoding = 'async';
+    img.addEventListener('error', function () {
+      var box = img.parentNode;
+      if (!box) return;
+      img.remove();
+      if (box.querySelector('.scene-empty')) return;
+      var panel = document.createElement('div');
+      panel.className = 'scene-empty';
+      panel.textContent = { bathroom: 'Bathroom', lobby: 'Lobby' }[name] || 'Room';
+      box.appendChild(panel);
+    });
     return img;
   };
   S.card = function (theme, variant, cls) {
